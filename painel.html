@@ -498,7 +498,16 @@ function sigGirar(){
 setInterval(sigGirar,20000);
 $("sinais").onmouseenter=()=>sigPausa=true;$("sinais").onmouseleave=()=>sigPausa=false;
 const TABS=[["geral","Visão geral"],["leitura","Leitura do mercado"],["fluxo","Compras e vendas"],["volume","Volume"],["carteiras","Baleias e carteiras"],["liquidez","Liquidez e contrato"],["queimas","Queimas / burn"],["bnb","VELL x tokens"],["minha","Minha carteira"]];
-let D=null, tab=localStorage.getItem("vell_tab")||"geral", charts={}, range={preco:"7d",bnb:"7d",perfil:"tudo",liqb:"30d"}, showPerfil=true, lthK=localStorage.getItem("vell_lth")||"30d", sthK=localStorage.getItem("vell_sth")||"7d", leiPz="curto", relRef=localStorage.getItem("vell_relref")||"BNB", liqModo=localStorage.getItem("vell_liqmodo")||"bnb", sel=(()=>{try{return JSON.parse(localStorage.getItem("vell_sel"))||["BNB"]}catch(e){return ["BNB"]}})(), tipo=localStorage.getItem("vell_tipo")||"linha", vela=localStorage.getItem("vell_vela")||"auto", movWin="24h", fluxoF="todas", fluxoPer="24h";
+// cada aba tem seu endereço (vellmonitor.com.br/liquidez etc.), para poder enviar o link direto da aba
+const ABA_URL={geral:"",leitura:"leitura",fluxo:"compras-e-vendas",volume:"volume",carteiras:"carteiras",liquidez:"liquidez",queimas:"queimas",bnb:"tokens",minha:"minha-carteira"};
+const RAIZ=location.pathname.replace(/[^/]*$/,"");
+const abaDaUrl=()=>{const s=decodeURIComponent(location.pathname.slice(RAIZ.length)).replace(/\.html$/,"").replace(/\/$/,"").toLowerCase();return s?Object.keys(ABA_URL).find(k=>ABA_URL[k]===s):null};
+let urlIni=true;
+function marcarUrl(){      // põe a aba atual no endereço; troca de aba entra no histórico (botão voltar funciona)
+  const u=new URL(location.href);u.pathname=RAIZ+ABA_URL[tab];
+  if(u.pathname!==location.pathname)history[urlIni?"replaceState":"pushState"](null,"",u);urlIni=false}
+addEventListener("popstate",()=>{const a=abaDaUrl()||"geral";if(a!==tab){tab=a;try{localStorage.setItem("vell_tab",tab)}catch(e){};render()}});
+let D=null, tab=abaDaUrl()||localStorage.getItem("vell_tab")||"geral", charts={}, range={preco:"7d",bnb:"7d",perfil:"tudo",liqb:"30d"}, showPerfil=true, lthK=localStorage.getItem("vell_lth")||"30d", sthK=localStorage.getItem("vell_sth")||"7d", leiPz="curto", relRef=localStorage.getItem("vell_relref")||"BNB", liqModo=localStorage.getItem("vell_liqmodo")||"bnb", sel=(()=>{try{return JSON.parse(localStorage.getItem("vell_sel"))||["BNB"]}catch(e){return ["BNB"]}})(), tipo=localStorage.getItem("vell_tipo")||"linha", vela=localStorage.getItem("vell_vela")||"auto", movWin="24h", fluxoF="todas", fluxoPer="24h";
 const GTOK=()=>(D&&D.grande_tok)||100000;   // compra/venda "grande": a partir desta quantidade de tokens
 const nf=(n,d=0)=>n==null||isNaN(n)?"—":n.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
 const usd=(n,d)=>n==null||isNaN(n)?"—":"US$ "+nf(n,d??(Math.abs(n)<1?(Math.abs(n)<0.01?6:4):Math.abs(n)<100?2:0));
@@ -1020,6 +1029,7 @@ function render(){
     $("curso-topo").href=CURSO.link;   // versão compacta, no topo do celular
     $("curso-topo").innerHTML=`<span class="ind">Indicação</span><b>${CURSO.nome}</b><span><span class="preco">${CURSO.preco}</span> · <span class="vai">Conhecer ›</span></span>`;
   }
+  if(!ABA_URL.hasOwnProperty(tab))tab="geral";marcarUrl();
   $("nav").innerHTML=TABS.map(t=>`<button class="${t[0]===tab?'on':''}" data-t="${t[0]}"><span class="ouro">${t[1]}</span></button>`).join("");
   $("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;localStorage.setItem("vell_tab",tab);render()});
   document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id==="t-"+tab));

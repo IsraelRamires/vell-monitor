@@ -66,6 +66,11 @@ def main(saida):
         painel = site_extras.montar_painel(f.read())
     with open(os.path.join(saida, "index.html"), "w", encoding="utf-8") as f:
         f.write(painel)
+    with open(os.path.join(C.BASE_DIR, "painel.html"), encoding="utf-8") as f:
+        painel_cru = f.read()
+    for aba in site_extras.ABAS:          # liquidez.html etc.: o GitHub Pages serve como vellmonitor.com.br/liquidez
+        with open(os.path.join(saida, aba + ".html"), "w", encoding="utf-8") as f:
+            f.write(site_extras.montar_painel(painel_cru, aba=aba))
     for nome, conteudo in site_extras.paginas().items():      # sobre, privacidade, termos, contato, sitemap, robots, ads.txt
         with open(os.path.join(saida, nome), "w", encoding="utf-8") as f:
             f.write(conteudo)

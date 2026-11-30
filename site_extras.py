@@ -56,17 +56,29 @@ AVISO_COOKIES = """<div id="cookies" role="dialog" aria-label="Aviso de cookies"
 <script>try{if(!localStorage.getItem('vell_cookies'))document.getElementById('cookies').classList.add('on')}catch(e){document.getElementById('cookies').classList.add('on')}</script>"""
 
 
-def montar_painel(texto, c=None):
-    """Acrescenta ao painel: metatags, código do AdSense, rodapé e aviso de cookies."""
+# endereço de cada aba do painel (o mesmo mapa ABA_URL do painel.html): vellmonitor.com.br/liquidez etc.
+ABAS = {"leitura": "Leitura do mercado", "compras-e-vendas": "Compras e vendas", "volume": "Volume",
+        "carteiras": "Baleias e carteiras", "liquidez": "Liquidez e contrato", "queimas": "Queimas / burn",
+        "tokens": "VELL x tokens", "minha-carteira": "Minha carteira"}
+
+
+def montar_painel(texto, c=None, aba=""):
+    """Acrescenta ao painel: metatags, código do AdSense, rodapé e aviso de cookies.
+    aba: endereço de uma aba (ex.: "liquidez"), para o título e o link canônico daquela aba."""
     c = c or cfg()
+    aba = aba if aba in ABAS else ""
+    url = c["url"] + "/" + aba
+    nome = ABAS[aba] + " · " if aba else ""
+    if aba:
+        texto = texto.replace("<title>MONITOR TOKEN VELL</title>", "<title>" + nome + "MONITOR TOKEN VELL</title>", 1)
     desc = ("Monitor do token VELL na BNB Smart Chain: preço, liquidez, holders de curto e longo prazo, "
             "compras e vendas, queimas e lucro ou prejuízo por carteira, atualizado a cada 10 minutos.")
     head = (f'<meta name="description" content="{desc}">\n'
-            f'<link rel="canonical" href="{c["url"]}/">\n'
-            f'<meta property="og:title" content="Monitor Token VELL">\n'
+            f'<link rel="canonical" href="{url}">\n'
+            f'<meta property="og:title" content="{nome}Monitor Token VELL">\n'
             f'<meta property="og:description" content="{desc}">\n'
             f'<meta property="og:image" content="{c["url"]}/logo.jpg">\n'
-            f'<meta property="og:url" content="{c["url"]}/">\n'
+            f'<meta property="og:url" content="{url}">\n'
             f'<link rel="icon" href="logo.jpg">\n'
             + adsense_tag(c) + f"<style>{CSS_RODAPE}</style>\n")
     texto = texto.replace("</head>", head + "</head>", 1)
@@ -223,7 +235,7 @@ def paginas(c=None):
 <p>Estes termos podem mudar a qualquer momento; a data no topo indica a versão em vigor.</p>
 """, c)
 
-    paginas_mapa = ["", "sobre.html", "privacidade.html", "termos.html", "contato.html"]
+    paginas_mapa = [""] + list(ABAS) + ["sobre.html", "privacidade.html", "termos.html", "contato.html"]
     hoje_iso = time.strftime("%Y-%m-%d")
     pg["sitemap.xml"] = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                          + "".join(f"  <url><loc>{c['url']}/{p}</loc><lastmod>{hoje_iso}</lastmod></url>\n" for p in paginas_mapa)

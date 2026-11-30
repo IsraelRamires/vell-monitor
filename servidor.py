@@ -71,9 +71,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0]
-        if path in ("/", "/index.html"):
+        aba = path.strip("/").removesuffix(".html")
+        if path in ("/", "/index.html") or aba in site_extras.ABAS:    # o painel, ou uma aba dele (/liquidez etc.)
             with open(os.path.join(C.BASE_DIR, "painel.html"), encoding="utf-8") as f:
-                self._send(site_extras.montar_painel(f.read()).encode("utf-8"), "text/html; charset=utf-8")
+                self._send(site_extras.montar_painel(f.read(), aba=aba).encode("utf-8"), "text/html; charset=utf-8")
         elif path.lstrip("/") in site_extras.paginas():          # sobre, privacidade, termos, contato...
             nome = path.lstrip("/")
             tipo = "text/html; charset=utf-8" if nome.endswith(".html") else (
