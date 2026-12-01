@@ -199,6 +199,7 @@ header #status{margin-left:0}
   <div class="card scroll" id="tb-lei" style="max-height:none"></div>
   <h2>A leitura ao longo do tempo</h2>
   <p class="exp">O preço do VELL, com a linha pintada pela leitura que o programa teria dado em cada momento, usando só os dados disponíveis até ali.</p>
+  <div class="seg" id="lei-per"></div>
   <div class="card"><div class="chart"><canvas id="c-lei"></canvas></div><div class="mut" id="lei-leg" style="font-size:12px;margin-top:6px"></div></div>
   <h2>Teste contra o passado</h2>
   <p class="exp" id="lei-teste-txt"></p>
@@ -507,7 +508,7 @@ function marcarUrl(){      // põe a aba atual no endereço; troca de aba entra 
   const u=new URL(location.href);u.pathname=RAIZ+ABA_URL[tab];
   if(u.pathname!==location.pathname)history[urlIni?"replaceState":"pushState"](null,"",u);urlIni=false}
 addEventListener("popstate",()=>{const a=abaDaUrl()||"geral";if(a!==tab){tab=a;try{localStorage.setItem("vell_tab",tab)}catch(e){};render()}});
-let D=null, tab=abaDaUrl()||localStorage.getItem("vell_tab")||"geral", charts={}, range={preco:"7d",bnb:"7d",perfil:"tudo",liqb:"30d"}, showPerfil=true, lthK=localStorage.getItem("vell_lth")||"30d", sthK=localStorage.getItem("vell_sth")||"7d", leiPz="curto", relRef=localStorage.getItem("vell_relref")||"BNB", liqModo=localStorage.getItem("vell_liqmodo")||"bnb", sel=(()=>{try{return JSON.parse(localStorage.getItem("vell_sel"))||["BNB"]}catch(e){return ["BNB"]}})(), tipo=localStorage.getItem("vell_tipo")||"linha", vela=localStorage.getItem("vell_vela")||"auto", movWin="24h", fluxoF="todas", fluxoPer="24h";
+let D=null, tab=abaDaUrl()||localStorage.getItem("vell_tab")||"geral", charts={}, range={preco:"7d",bnb:"7d",perfil:"tudo",liqb:"30d"}, showPerfil=true, lthK=localStorage.getItem("vell_lth")||"30d", sthK=localStorage.getItem("vell_sth")||"7d", leiPz="curto", leiPer=localStorage.getItem("vell_leiper")||"tudo", relRef=localStorage.getItem("vell_relref")||"BNB", liqModo=localStorage.getItem("vell_liqmodo")||"bnb", sel=(()=>{try{return JSON.parse(localStorage.getItem("vell_sel"))||["BNB"]}catch(e){return ["BNB"]}})(), tipo=localStorage.getItem("vell_tipo")||"linha", vela=localStorage.getItem("vell_vela")||"auto", movWin="24h", fluxoF="todas", fluxoPer="24h";
 const GTOK=()=>(D&&D.grande_tok)||100000;   // compra/venda "grande": a partir desta quantidade de tokens
 const nf=(n,d=0)=>n==null||isNaN(n)?"—":n.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
 const usd=(n,d)=>n==null||isNaN(n)?"—":"US$ "+nf(n,d??(Math.abs(n)<1?(Math.abs(n)<0.01?6:4):Math.abs(n)<100?2:0));
@@ -638,7 +639,11 @@ function rLeitura(){
   seg($("lei-seg"),ord.map(k=>[k,`${P[k].nome} (${P[k].janela})`]),leiPz,v=>{leiPz=v;rLeitura()},"Prazo");
   const X=P[leiPz],nt=n=>n>=1.5?"muito positivo":n>=0.5?"positivo":n>-0.5?"neutro":n>-1.5?"negativo":"muito negativo",nc=n=>n>=0.5?"up":n<=-0.5?"dn":"mut";
   table("tb-lei",[{t:"Sinal",f:r=>`<b>${r.nome}</b>`},{t:"Nota",f:r=>`<span class="nota ${nc(r.nota)}">${nt(r.nota)}</span> <span class="mut">${r.nota>0?"+":""}${nf(r.nota,1)}</span>`,s:r=>r.nota},{t:"Peso",n:1,f:r=>nf(r.peso,1),s:r=>r.peso},{t:"O que os dados mostram",f:r=>`<span style="white-space:normal">${r.txt}</span>`}],X.sinais);
-  const H=L.historico||[],ci={curto:2,medio:3,longo:4,anual:5,tudo:6}[leiPz];
+  const LPER=[["24h","24 horas",24],["7d","7 dias",168],["30d","30 dias",720],["3m","Últimos 3 meses",2160],["6m","Últimos 6 meses",4320],["12m","Últimos 12 meses",8760],["ano","Este ano"],["tudo","Desde o lançamento"]];
+  if(!LPER.some(p=>p[0]===leiPer))leiPer="tudo";
+  seg($("lei-per"),LPER.map(p=>[p[0],p[1]]),leiPer,v=>{leiPer=v;try{localStorage.setItem("vell_leiper",v)}catch(e){};rLeitura()});
+  const lh=leiPer==="ano"?RNG.ano:leiPer==="tudo"?1e9:LPER.find(p=>p[0]===leiPer)[2],lcut=D.gerado_em-lh*3600;
+  const H=(L.historico||[]).filter(x=>x[0]>=lcut),ci={curto:2,medio:3,longo:4,anual:5,tudo:6}[leiPz];
   chart("c-lei",{type:"line",data:{labels:H.map(x=>dtm(x[0])),datasets:[{label:"VELL (US$)",data:H.map(x=>x[1]),borderWidth:3,pointRadius:0,tension:.15,borderColor:"#555b66",
     segment:{borderColor:c=>{const r=leiRot(H[c.p1DataIndex][ci]);return r?LCOR[r]:"#3a3f4a"}}}]},
     options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>{const h=H[c.dataIndex],r=leiRot(h[ci]);return [`Preço: ${usd(h[1],6)}`,r?`Leitura: ${r} (${h[ci]>0?"+":""}${nf(h[ci],0)})`:"Leitura: sem histórico suficiente"]}}}},scales:{y:{ticks:{callback:x=>nf(x,5)}}}}});

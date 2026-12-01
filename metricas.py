@@ -1119,13 +1119,17 @@ def build():
         buckets = {pz: {rt: [] for rt in ROTULOS} for pz in PRAZOS}
         buckets_b = {pz: {rt: [] for rt in ROTULOS} for pz in PRAZOS}
         mudou = {pz: 0 for pz in PRAZOS}
-        for i in amostras:
+        teste_i = set(amostras)                 # o teste contra o passado usa só as amostras de 6 em 6 horas
+        # o gráfico também ganha uma amostra por hora nos últimos 7 dias (para os períodos de 24 horas e 7 dias)
+        for i in sorted(teste_i | set(range(max(24, len(hs) - 168), len(hs)))):
             b_, a_ = ajustados(i, last_i)
             # fim da hora; para a hora ainda em andamento, o momento atual (não um horário futuro)
             linha = [min(hs[i][0] + 3600, now), hs[i][2]]
             for pz, P in PRAZOS.items():
                 sc = a_[pz]
                 linha.append(None if sc is None else round(sc, 1))
+                if i not in teste_i:
+                    continue
                 if sc is not None and rotulo(sc) != rotulo(b_[pz]):
                     mudou[pz] += 1
                 if sc is not None and i + P["fut"] < len(hs):
