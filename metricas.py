@@ -187,7 +187,7 @@ def build():
 
     def lim_de(k, t):
         lim = STH_THR[k]
-        return lim if lim is not None else t - C.LAUNCH_TS
+        return lim if lim is not None else t - (getattr(C, "CORTE_REF_TS", None) or C.LAUNCH_TS)
     sth_serie = {k: [] for k in STH_THR}
     sth_venda = {k: defaultdict(lambda: [0.0, 0.0, 0.0]) for k in STH_THR}   # por dia: [valor vendido, custo, quantidade]
     # Long-Term Holders: os mesmos lotes, olhando os que têm MAIS idade que o limite
@@ -208,6 +208,7 @@ def build():
     cur_px = None                      # preço de mercado em dólar no momento da transação
     # VELL recebido por transferência entra por este preço de aquisição (o de lançamento); None = preço de mercado da hora
     REF = getattr(C, "PRECO_REF_TRANSF", None)
+    CORTE = getattr(C, "CORTE_REF_TS", None) or C.LAUNCH_TS   # até aqui, todo recebimento por transferência = REF
     snap_day = None
     launch_day = local_day(C.LAUNCH_TS)
 
@@ -325,7 +326,33 @@ def build():
             elif bw1 <= 0 < bw0:
                 holders_n -= 1
                 hio.append((ts, -1))
-        for a, d in delta.items():
+        # o custo acompanha o VELL: quem envia "entrega" os seus lotes (com o custo de cada um) e quem recebe herda esse custo.
+        # Por isso as saídas são processadas antes das entradas da mesma transação.
+        saidas_tx = defaultdict(deque)     # remetente -> pedaços enviados [quantidade, custo]
+
+        def custo_recebido(a_, d_):
+            """Preço de custo (US$ por VELL) de um recebimento por transferência."""
+            if REF and ts <= CORTE:        # até o início das negociações: pré-venda ou migração
+                return REF
+            fb_ = cur_px or REF            # sem histórico de quem enviou: preço de mercado da hora
+            q_ = c_ = 0.0
+            for f_, t_, v_, _ in e["tr"]:
+                if t_ != a_ or f_ == a_ or not saidas_tx.get(f_):
+                    continue
+                falta_, pz_ = v_, saidas_tx[f_]
+                while falta_ > 1e-12 and pz_:
+                    p_ = pz_[0]
+                    usa_ = min(falta_, p_[0])
+                    q_ += usa_; c_ += usa_ * (p_[1] if p_[1] else (fb_ or 0))
+                    p_[0] -= usa_; falta_ -= usa_
+                    if p_[0] <= 1e-12:
+                        pz_.popleft()
+            if q_ < d_:
+                c_ += (d_ - q_) * (fb_ or 0)
+            c_ /= max(d_, q_)
+            return c_ or None
+
+        for a, d in sorted(delta.items(), key=lambda x: x[1] > 0):
             if abs(d) < 1e-12:
                 continue
             before = bal[a]
@@ -356,13 +383,16 @@ def build():
             elif is_trader and trade["lado"] == "venda" and d < 0:
                 ev_ = [ts, round(d, 6), 2, round(trade["usd"], 4), tx]
             else:
-                ev_ = [ts, round(d, 6), 0, round(abs(d) * (REF or cur_px or 0), 4), tx]
+                ev_ = [ts, round(d, 6), 0, round(abs(d) * (cur_px or REF or 0), 4), tx]
             cart_ev[a].append(ev_)
             r_venda = c_venda = 0.0
+            comprou_ = is_trader and trade["lado"] == "compra" and d > 0
+            custo_in = custo_recebido(a, d) if d > 0 and not comprou_ else None
+            if custo_in is not None:
+                ev_[3] = round(d * custo_in, 4)       # recebido: vale o custo herdado
             if a not in dist_hubs:
                 if d > 0:
-                    comprou_ = is_trader and trade["lado"] == "compra"
-                    custo_ = trade["usd"] / d if comprou_ else (REF or cur_px)
+                    custo_ = trade["usd"] / d if comprou_ else custo_in
                     # [quando recebeu, quantidade, preço de custo, 1 = recebido por transferência]
                     lots[a].append([ts, d, custo_, 0 if comprou_ else 1])
                 else:
@@ -371,10 +401,14 @@ def build():
                     # só conta como venda a parte que foi para o pool (até 25% de taxa); o resto da saída é transferência
                     resta_v = min(-d, trade["tok"] / 0.75) if venda_ else 0.0
                     pv_ = trade["usd"] / resta_v if venda_ and resta_v > 0 else None
+                    env_q = env_c = 0.0
                     while falta > 1e-12 and dq_:
                         lt = dq_[0]
                         usa = min(falta, lt[1])
                         uv = min(usa, resta_v)
+                        if usa - max(uv, 0) > 1e-12:          # parte transferida: leva o custo do lote junto
+                            saidas_tx[a].append([usa - max(uv, 0), lt[2]])
+                            env_q += usa - max(uv, 0); env_c += (usa - max(uv, 0)) * (lt[2] or 0)
                         if uv > 0 and pv_:
                             if lt[2]:      # resultado da venda, lote a lote (preço de venda - custo do lote)
                                 w["real_lot"] += uv * (pv_ - lt[2]); w["custo_vendido"] += uv * lt[2]
@@ -400,6 +434,9 @@ def build():
                             dq_.popleft()
                     if ev_[2] == 2 and c_venda > 0:
                         ev_ += [round(r_venda, 4), round(c_venda, 4)]
+                    elif ev_[2] == 0 and env_q > 0 and env_c > 0:
+                        # enviado: sai pelo custo dos lotes (o que faltar de histórico, pelo preço da hora)
+                        ev_[3] = round(env_c + max(-d - env_q, 0) * (cur_px or REF or 0), 4)
             if is_trader and trade["lado"] == "compra" and d > 0:
                 w["buy_tok"] += d; w["buy_usd"] += trade["usd"]; w["buy_bnb"] += trade["bnb"]; w["n_buy"] += 1
                 w["qty"] += d; w["cost"] += trade["usd"]
@@ -412,8 +449,8 @@ def build():
                 w["cost"] -= avg * part; w["qty"] = max(0.0, w["qty"] - sold)
             elif d > 0:
                 w["in_tok"] += d; w["qty"] += d
-                if REF:
-                    w["cost"] += d * REF
+                if REF and custo_in:
+                    w["cost"] += d * custo_in
             else:
                 out = -d
                 w["out_tok"] += out

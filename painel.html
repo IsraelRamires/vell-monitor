@@ -212,7 +212,7 @@ header #status{margin-left:0}
     <h4>As medidas</h4>
     <ul>
       <li><b>VELL em mãos de curto prazo:</b> a soma desses lotes recentes. Sobe quando entra gente nova comprando; desce quando ninguém compra e os lotes envelhecem.</li>
-      <li><b>Preço médio de custo:</b> quanto os holders de curto prazo pagaram em média. Lotes recebidos por transferência contam pelo preço de lançamento, US$ 0,01, porque não dá para saber quanto custaram (pré-venda, migração do token antigo ou outra carteira).</li>
+      <li><b>Preço médio de custo:</b> quanto os holders de curto prazo pagaram em média. Lotes recebidos por transferência até o início das negociações (07/10/2026, 20:29) contam a US$ 0,01, o preço de lançamento (pré-venda ou migração do token antigo). Depois disso, o custo acompanha o VELL: quem recebe herda o custo de quem enviou.</li>
       <li><b>Preço atual contra o custo:</b> se o preço está acima do custo, quem entrou há pouco está no lucro e tende a segurar; se está abaixo, está no prejuízo e pode vender quando o preço voltar perto do custo.</li>
       <li><b>Resultado das vendas (SOPR):</b> valor recebido nas vendas de lotes recentes dividido pelo que custaram. Acima de 1,00 vendem com lucro; abaixo de 1,00 vendem com prejuízo. O valor recebido já desconta a taxa de venda do contrato, então no VELL ele tende a ficar abaixo de 1,00.</li>
     </ul>
@@ -238,8 +238,8 @@ header #status{margin-left:0}
     <h4>As medidas</h4>
     <ul>
       <li><b>VELL em mãos de longo prazo:</b> a soma dos lotes antigos. Cresce quando os lotes recentes envelhecem sem serem vendidos; diminui quando holders antigos vendem ou transferem.</li>
-      <li><b>Recebidos por transferência:</b> lotes que chegaram por transferência, inclusive a distribuição feita antes de as negociações começarem. Contam pelo preço de lançamento, US$ 0,01, porque não dá para saber se vieram da pré-venda, da migração do token antigo ou de outra carteira.</li>
-      <li><b>Preço médio de custo:</b> quanto custaram, em média, os lotes antigos: o preço pago no pool ou US$ 0,01 para os recebidos por transferência.</li>
+      <li><b>Recebidos por transferência:</b> lotes que chegaram por transferência. Até o início das negociações (07/10/2026, 20:29) contam a US$ 0,01, o preço de lançamento, porque vieram da pré-venda ou da migração do token antigo. Depois disso, o custo acompanha o VELL: quem recebe herda o custo de quem enviou. Exemplo: VELL da pré-venda colocado em staking continua custando US$ 0,01.</li>
+      <li><b>Preço médio de custo:</b> quanto custaram, em média, os lotes antigos: o preço pago no pool ou o custo herdado dos recebidos por transferência.</li>
       <li><b>Vendas de longo prazo:</b> quanto os holders antigos venderam no pool. É a medida mais importante desta seção: mostra se quem segura há tempo está saindo.</li>
       <li><b>Resultado das vendas (SOPR):</b> valor recebido dividido pelo custo do lote vendido. Abaixo de 1,00 vendem com prejuízo. Já desconta a taxa de venda do contrato.</li>
     </ul>
@@ -268,7 +268,7 @@ header #status{margin-left:0}
     </ul>
     <h4>Limites</h4>
     <ul><li>É o mesmo indicador usado no Bitcoin, em que se excluem as moedas paradas há mais de 10 anos. Como o VELL é novo, aqui o corte é "parado desde antes do lançamento".</li>
-    <li>O pool, o contrato, os cofres de bloqueio, a queima e as carteiras do dono e do criador ficam de fora. Transferir VELL para outra carteira conta como movimento, e o VELL recebido entra pelo preço de lançamento (US$ 0,01). Isso vale também para depósitos em staking.</li></ul>
+    <li>O pool, o contrato, os cofres de bloqueio, a queima e as carteiras do dono e do criador ficam de fora. Transferir VELL para outra carteira conta como movimento, mas o custo acompanha o VELL: quem recebe herda o custo de quem enviou. Isso vale também para depósitos em staking.</li></ul>
   </div>
   <div class="grid" id="rp-kpis"></div>
   <div class="card" style="background:#0b0d11"><div class="chart" style="height:420px"><canvas id="c-rp"></canvas></div>
@@ -439,11 +439,11 @@ header #status{margin-left:0}
   <p class="exp">Cole o endereço de uma carteira da BSC para ver o saldo, o preço médio de compra dos VELL que ela ainda tem, se está no lucro ou no prejuízo, o resultado de cada venda e todas as operações. A consulta é feita aqui no seu navegador; o endereço não é guardado.</p>
   <div class="card ajuda-txt" id="cc-ajuda" style="display:none">
     <h4>Como o resultado é calculado</h4>
-    <ul><li><b>Custo de cada VELL:</b> o preço pago na compra no pool. VELL recebido por transferência, inclusive antes do início das negociações, entra pelo preço de lançamento, US$ 0,01. Não dá para saber se veio da pré-venda, da migração do token antigo ou de outra carteira.</li>
+    <ul><li><b>Custo de cada VELL:</b> o preço pago na compra no pool. VELL recebido por transferência até o início das negociações (07/10/2026, 20:29) entra a US$ 0,01, o preço de lançamento (pré-venda ou migração do token antigo). Depois disso, o custo acompanha o VELL: quem recebe herda o custo dos VELL de quem enviou. Exemplo: VELL da pré-venda colocado em staking continua custando US$ 0,01. Só quando a carteira de origem não tem histórico vale o preço de mercado da hora.</li>
     <li><b>Resultado em aberto:</b> quanto o saldo atual vale hoje menos quanto ele custou. Só vira lucro ou prejuízo de verdade se vender.</li>
     <li><b>Resultado das vendas:</b> o que recebeu em cada venda menos o custo dos VELL vendidos. Os VELL mais antigos da carteira saem primeiro.</li>
     <li><b>Preço para empatar:</b> o custo médio dos VELL que a carteira tem hoje.</li>
-    <li><b>Saldo total de lucro ou prejuízo no período:</b> vendas + valor do saldo atual − compras − valor do saldo no início do período (pelo preço daquele momento). VELL recebido por transferência no período é descontado pelo preço de lançamento (US$ 0,01), e VELL enviado é somado, para que presentes e envios entre carteiras não pareçam lucro ou prejuízo.</li>
+    <li><b>Saldo total de lucro ou prejuízo no período:</b> vendas + valor do saldo atual − compras − valor do saldo no início do período (pelo preço daquele momento). VELL recebido por transferência no período é descontado pelo custo herdado, e VELL enviado é somado pelo custo que tinha, para que presentes e envios entre carteiras não pareçam lucro ou prejuízo.</li>
     <li><b>Desde o lançamento:</b> o saldo inicial é zero. VELL recebido antes do início das negociações entra como custo, a US$ 0,01.</li></ul>
     <p>É uma estimativa feita com os dados públicos da blockchain. Não inclui taxa de gás, e transferências entre carteiras da mesma pessoa podem distorcer o custo.</p>
   </div>
@@ -725,7 +725,7 @@ function rCarteiras(){
   kpis("ini-kpis",[["Carteiras que receberam",nf(I.n)],["Total recebido",big(I.recebido)+" VELL",nf(I.pct_recebido,1)+"% do fornecimento"],["Ainda guardam",big(I.saldo)+" VELL",nf(I.pct_saldo,1)+"% do fornecimento"],["Já venderam no pool",usd(I.vendido_usd,0)]]);
   table("tb-ini",[{t:"Carteira",f:r=>addr(r.end,r.rotulo||(r.tipo==="contrato"?"contrato":""))},{t:"Recebeu",n:1,f:r=>big(r.recebeu),s:r=>r.recebeu},{t:"% total",n:1,f:r=>nf(r.pct_recebido,2)+"%",s:r=>r.pct_recebido},{t:"Saldo atual",n:1,f:r=>big(r.saldo),s:r=>r.saldo},{t:"% total hoje",n:1,f:r=>nf(r.pct_saldo,2)+"%",s:r=>r.pct_saldo},{t:"Vendeu no pool",n:1,f:r=>big(r.vendeu),s:r=>r.vendeu},{t:"Vendeu (US$)",n:1,f:r=>nf(r.vendeu_usd,0),s:r=>r.vendeu_usd},{t:"Enviou a outras",n:1,f:r=>big(r.enviou),s:r=>r.enviou},{t:"Var. 7d",n:1,f:r=>sg(r.d7,big),s:r=>r.d7},{t:"Última atividade",f:r=>"há "+ago(r.ultima),s:r=>r.ultima}],I.lista);
   const K=C.custo;
-  kpis("custo-kpis",[[K.pct_transf!=null?"VELL em lucro":"Tokens comprados em lucro",nf(K.pct_lucro,2)+"%","do fornecimento total"],[K.pct_transf!=null?"VELL em prejuízo":"Tokens comprados em prejuízo",nf(K.pct_prejuizo,2)+"%","do fornecimento total"],["Recebidos por transferência",nf(K.pct_transf!=null?K.pct_transf:K.pct_sem_custo,1)+"%",K.pct_transf!=null?`do fornecimento total · contados a ${usd(D.preco_ref_transf||.01,2)}`:"vieram por transferência, não por compra"]]);
+  kpis("custo-kpis",[[K.pct_transf!=null?"VELL em lucro":"Tokens comprados em lucro",nf(K.pct_lucro,2)+"%","do fornecimento total"],[K.pct_transf!=null?"VELL em prejuízo":"Tokens comprados em prejuízo",nf(K.pct_prejuizo,2)+"%","do fornecimento total"],["Recebidos por transferência",nf(K.pct_transf!=null?K.pct_transf:K.pct_sem_custo,1)+"%",K.pct_transf!=null?"do fornecimento total · custo herdado de quem enviou (US$ 0,01 até o lançamento)":"vieram por transferência, não por compra"]]);
   chart("c-custo",{type:"bar",data:{labels:K.faixas.map(x=>usd(x.preco,5)),datasets:[{label:"VELL comprados nessa faixa e ainda guardados",data:K.faixas.map(x=>x.tokens),backgroundColor:K.faixas.map(x=>x.rel>0?"#ff4d4f":"#2ec4a6")}]},options:{plugins:{legend:{display:false},tooltip:{callbacks:{afterLabel:c=>`${nf(K.faixas[c.dataIndex].rel,0)}% em relação ao preço atual`}}}}});
   const lc=[{t:"Carteira",f:r=>addr(r.end,r.rotulo)},{t:"Resultado total",n:1,f:r=>sg(r.total,x=>nf(x,0)),s:r=>r.total},{t:"Realizado",n:1,f:r=>sg(r.realizado,x=>nf(x,0)),s:r=>r.realizado},{t:"Aberto",n:1,f:r=>sg(r.aberto,x=>nf(x,0)),s:r=>r.aberto},{t:"Comprou (US$)",n:1,f:r=>nf(r.comprou_usd,0),s:r=>r.comprou_usd},{t:"Vendeu (US$)",n:1,f:r=>nf(r.vendeu_usd,0),s:r=>r.vendeu_usd},{t:"Saldo",n:1,f:r=>big(r.saldo),s:r=>r.saldo},{t:"Negócios",n:1,f:r=>nf(r.n),s:r=>r.n}];
   table("tb-lucro",lc,C.lucro_top);table("tb-perda",lc,C.lucro_pior);
@@ -775,7 +775,7 @@ function rLth(){
     ["VELL em mãos de longo prazo",big(A.qtd),`${nf(A.pct,2)}% dos VELL em carteiras · ${usd(A.valor_usd,0)}`],
     ["Carteiras com VELL antigo",nf(A.carteiras)],
     ["Variação em 7 dias",A.var7==null?"—":sg(A.var7,big)+" VELL",A.var7==null?"":A.var7>=0?"mais VELL virando longo prazo":"holders antigos saindo"],
-    A.qtd_ref!=null?["Recebidos por transferência",big(A.qtd_ref),`${A.qtd?nf(A.qtd_ref/A.qtd*100,1):0}% destes VELL · contados a ${usd(D.preco_ref_transf||.01,2)}`]:["Sem custo conhecido",big(A.sem_custo),"distribuídos antes do início das negociações"],
+    A.qtd_ref!=null?["Recebidos por transferência",big(A.qtd_ref),`${A.qtd?nf(A.qtd_ref/A.qtd*100,1):0}% destes VELL · custo herdado de quem enviou`]:["Sem custo conhecido",big(A.sem_custo),"distribuídos antes do início das negociações"],
     ["Preço médio de custo",A.custo==null?"—":usd(A.custo,5),A.sem_custo>1?`sobre ${big(A.qtd_custo)} VELL com custo conhecido`:`sobre ${big(A.qtd_custo)} VELL`],
     ["Preço atual contra o custo",pc(dif),dif==null?"":dif>=0?"em média estão no lucro":"em média estão no prejuízo"],
     ["Resultado em aberto",A.resultado_usd==null?"—":`<span class="${A.resultado_usd>=0?"up":"dn"}">${A.resultado_usd>=0?"+":"−"}US$ ${nf(Math.abs(A.resultado_usd),0)}</span>`,A.sem_custo>1?"só dos lotes com custo conhecido":"valor de hoje menos o custo"],
@@ -995,7 +995,7 @@ function mostrarCarteira(a){
     [D.preco_ref_transf?"Preço médio de custo":"Preço médio de compra",empate?usd(empate,6):"—",empate?`dos ${big(w.qtd_com_custo)} VELL que ainda tem · é o preço para empatar`:"sem VELL com custo conhecido"],
     ["Resultado em aberto",res(aberto),aberto==null?"sem VELL com custo conhecido":`${pc(abertoPct,1)} · custo ${usd(w.custo_saldo,w.custo_saldo<100?2:0)} · vale ${usd(valorCusto,valorCusto<100?2:0)}`],
     ["Resultado das vendas",w.custo_vendido>0?res(real):"—",realPct!=null?`${pc(realPct,1)} sobre o custo do que vendeu`:w.n_vendas?"só vendeu VELL sem custo":"não vendeu"],
-    D.preco_ref_transf?["Recebidos por transferência",w.qtd_transf>DUSTJ?big(w.qtd_transf)+" VELL":"—",w.qtd_transf>DUSTJ?`dos que ainda tem · custo de ${usd(D.preco_ref_transf,2)} cada`:"nenhum dos que ainda tem"]:
+    D.preco_ref_transf?["Recebidos por transferência",w.qtd_transf>DUSTJ?big(w.qtd_transf)+" VELL":"—",w.qtd_transf>DUSTJ?"dos que ainda tem · custo herdado de quem enviou (US$ 0,01 até o lançamento)":"nenhum dos que ainda tem"]:
     ["VELL sem custo",w.qtd_sem_custo>DUSTJ?big(w.qtd_sem_custo)+" VELL":"—",w.qtd_sem_custo>DUSTJ?`recebidos antes das negociações · valem ${usd(w.qtd_sem_custo*px,0)}`:"nenhum"],
   ].map(k=>`<div class="kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join("")}</div>`;
   // ---- resultado no período escolhido (a partir do histórico da carteira)
@@ -1008,7 +1008,7 @@ function mostrarCarteira(a){
   const vT=soma(e=>e[2]===2,"t"),vU=soma(e=>e[2]===2,"u"),vN=E.filter(e=>e[2]===2).length;
   const rT=soma(e=>e[2]===0&&e[1]>0,"t"),rU=soma(e=>e[2]===0&&e[1]>0,"u"),eT=soma(e=>e[2]===0&&e[1]<0,"t"),eU=soma(e=>e[2]===0&&e[1]<0,"u");
   const resP=vU+valor-cU-valorIni-rU+eU,baseP=valorIni+cU+rU,pctP=baseP>0?resP/baseP*100:null;
-  const refTxt=D.preco_ref_transf?`a ${usd(D.preco_ref_transf,2)} (preço de lançamento)`:"no preço da hora";
+  const refTxt=D.preco_ref_transf?"pelo custo herdado":"no preço da hora";
   const nomeP=pz[0]==="24h"?"nas últimas 24 horas":pz[2]?`nos últimos ${pz[1]}`:"desde o lançamento";
   const formula=[`vendas ${usd(vU,0)}`,`+ saldo atual ${usd(valor,0)}`,`− compras ${usd(cU,0)}`].concat(pz[2]?[`− saldo no início ${usd(valorIni,0)}`]:[]).concat(rU>=0.5?[`− recebidos por transferência ${usd(rU,0)}`]:[]).concat(eU>=0.5?[`+ enviados por transferência ${usd(eU,0)}`]:[]).join(" ");
   h=h.replace('<div class="grid" id="cc-kpis">',`<div class="card cc-per-box"><div class="l mut">Saldo total de lucro ou prejuízo ${nomeP}</div><div style="font-size:22px;font-weight:600;margin:2px 0">${res(resP)}${pctP!=null?` <span style="font-size:15px">(${pc(pctP,1)})</span>`:""}</div><div class="mut" style="font-size:12px">${formula}</div></div><h2 style="font-size:15px">Situação atual dos VELL da carteira</h2><div class="grid" id="cc-kpis">`);
