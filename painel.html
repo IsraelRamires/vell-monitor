@@ -256,6 +256,25 @@ header #status{margin-left:0}
     <div><h2>Parte dos VELL em mãos de longo prazo (%)</h2><div class="card"><div class="chart sm"><canvas id="c-lth-qtd"></canvas></div></div></div>
     <div><h2>Vendas de holders de longo prazo por dia (US$)</h2><div class="card"><div class="chart sm"><canvas id="c-lth-venda"></canvas></div></div></div>
   </div>
+  <h2>Preço realizado <button class="ajuda" id="rp-ajuda-btn" onclick="ajudaRp()">Entenda ▾</button></h2>
+  <p class="exp">O preço realizado é o preço médio em que cada VELL se moveu pela última vez. Os VELL parados desde antes do lançamento entraram sem custo e puxam essa média para baixo. Sem eles, aparece o custo real de quem está no mercado.</p>
+  <div class="card ajuda-txt" id="rp-ajuda" style="display:none">
+    <h4>Como ler</h4>
+    <ul>
+      <li><b>Preço realizado · todos os VELL (laranja):</b> o custo médio de todos os VELL em carteiras. Os que foram distribuídos antes do início das negociações (07/10/2026) e nunca se moveram entram com custo zero, porque não havia preço de mercado.</li>
+      <li><b>Preço realizado sem os parados desde o lançamento (azul):</b> o mesmo cálculo só com os VELL que se moveram depois do lançamento. É o preço médio que o mercado de fato pagou.</li>
+      <li><b>Faixas vermelhas:</b> dias em que o VELL fechou abaixo da linha azul, ou seja, abaixo do custo médio de quem comprou ou recebeu depois do lançamento. Em média, essas pessoas estão no prejuízo.</li>
+      <li><b>Gráfico de baixo:</b> quanto os VELL parados desde o lançamento rebaixam o preço realizado. Cai quando esses VELL começam a se mover.</li>
+    </ul>
+    <h4>Limites</h4>
+    <ul><li>É o mesmo indicador usado no Bitcoin, em que se excluem as moedas paradas há mais de 10 anos. Como o VELL é novo, aqui o corte é "parado desde antes do lançamento".</li>
+    <li>O pool, o contrato, os cofres de bloqueio, a queima e as carteiras do dono e do criador ficam de fora. Transferir VELL para outra carteira conta como movimento, pelo preço daquele momento.</li></ul>
+  </div>
+  <div class="grid" id="rp-kpis"></div>
+  <div class="card" style="background:#0b0d11"><div class="chart" style="height:420px"><canvas id="c-rp"></canvas></div>
+    <div class="mut" style="font-size:12px;margin-top:6px"><span style="display:inline-block;width:10px;height:10px;background:rgba(255,77,79,.28);vertical-align:middle;margin-right:5px"></span>VELL abaixo do preço realizado sem os parados desde o lançamento</div></div>
+  <h2>Quanto os VELL parados desde o lançamento rebaixam o preço realizado</h2>
+  <div class="card" style="background:#0b0d11"><div class="chart sm"><canvas id="c-rp-pct"></canvas></div></div>
 </section>
 
 <section id="t-volume">
@@ -634,7 +653,7 @@ const LCOR={"ultra otimista":"#ffd60a","otimista":"#2ec4a6","neutro":"#9aa0aa","
 const leiRot=sc=>sc==null?null:sc>=50?"ultra otimista":sc>=15?"otimista":sc>-15?"neutro":sc>-50?"pessimista":"ultra pessimista";
 function ajudaLei(){const e=$("lei-ajuda"),ab=e.style.display==="none";e.style.display=ab?"":"none";$("lei-ajuda-btn").textContent=ab?"Fechar ▴":"Entenda ▾"}
 function rLeitura(){
-  rSth();rLth();
+  rSth();rLth();rRp();
   const L=D.leitura||{},P=L.prazos||{},ord=["curto","medio","longo","anual","tudo"].filter(k=>P[k]);
   if(!ord.length){$("lei-cards").innerHTML='<div class="mut">Ainda não há histórico suficiente para calcular a leitura.</div>';return}
   if(!P[leiPz])leiPz=ord[0];
@@ -777,6 +796,37 @@ function rLth(){
   const lab=Z.map(x=>dia(x.dia));
   chart("c-lth-qtd",{type:"line",data:{labels:lab,datasets:[line("% em mãos de longo prazo",Z.map(x=>x.pct),"#5b8cff",{fill:true,backgroundColor:"rgba(91,140,255,.14)"})]},options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${nf(c.parsed.y,2)}% (${big(Z[c.dataIndex].qtd)} VELL)`}}},scales:{y:{ticks:{callback:x=>nf(x,0)+"%"}}}}});
   chart("c-lth-venda",{type:"bar",data:{labels:lab,datasets:[{label:"Vendas de longo prazo",data:Z.map(x=>x.vendido_usd),backgroundColor:Z.map(x=>x.sopr==null?"#6b7280":x.sopr>=1?"#2ec4a6":"#ff4d4f")}]},options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>{const x=Z[c.dataIndex];return [`${usd(x.vendido_usd,0)} (${big(x.vendido)} VELL)`,x.sopr==null?"sem custo conhecido":`SOPR: ${nf(x.sopr,2)}`]}}}}}});
+}
+function ajudaRp(){const e=$("rp-ajuda"),ab=e.style.display==="none";e.style.display=ab?"":"none";$("rp-ajuda-btn").textContent=ab?"Fechar ▴":"Entenda ▾"}
+// Preço realizado (como no Bitcoin): todos os VELL x sem os parados desde antes do lançamento (custo zero)
+function rRp(){
+  const S=(D.sth||{}).tudo,Z=S?S.serie.filter(x=>x.custo!=null&&x.preco):[];
+  if(!Z.length){$("rp-kpis").innerHTML='<div class="mut">Sem dados suficientes para este indicador.</div>';return}
+  const A=S.agora,sem=Z.map(x=>x.custo),todos=Z.map(x=>x.custo*x.pct/100),px=Z.map(x=>x.preco),reb=Z.map(x=>100-x.pct);
+  const n=Z.length-1,dS=(px[n]/sem[n]-1)*100,dT=(px[n]/todos[n]-1)*100;
+  kpis("rp-kpis",[
+    ["Preço do VELL",usd(px[n],5),`fechamento de ${dia(Z[n].dia)}`],
+    ["Preço realizado · todos os VELL",usd(todos[n],5),`preço <span class="${dT>=0?"up":"dn"}">${nf(Math.abs(dT),1)}% ${dT>=0?"acima":"abaixo"}</span>`],
+    ["Sem os parados desde o lançamento",usd(sem[n],5),`preço <span class="${dS>=0?"up":"dn"}">${nf(Math.abs(dS),1)}% ${dS>=0?"acima":"abaixo"}</span>`],
+    ["VELL parados desde o lançamento",nf(100-A.pct,1)+"%",`${big(A.total-A.qtd)} VELL sem custo de mercado`]]);
+  const faixas={id:"rpFaixas",beforeDatasetsDraw(c){const {ctx,chartArea:a,scales:{x}}=c,w=Math.max(2,(a.right-a.left)/Z.length);ctx.save();ctx.fillStyle="rgba(255,77,79,.12)";
+      px.forEach((p,i)=>{if(p<sem[i]){const cx=x.getPixelForValue(i);ctx.fillRect(cx-w/2,a.top,w,a.bottom-a.top)}});ctx.restore()}};
+  const rotulos={id:"rpRotulos",afterDatasetsDraw(c){const {ctx}=c;ctx.save();ctx.font="bold 13px system-ui,sans-serif";ctx.textBaseline="middle";
+      const ps=c.data.datasets.map((d,k)=>{const m=c.getDatasetMeta(k).data[n];return {y:m.y,x:m.x,cor:d.borderColor,t:(k===2?"≈":"")+usd(d.data[n],5)}}).sort((a,b)=>a.y-b.y);
+      for(let i=1;i<ps.length;i++)if(ps[i].y-ps[i-1].y<16)ps[i].y=ps[i-1].y+16;
+      ps.forEach(p=>{ctx.fillStyle=p.cor;ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill();ctx.fillText(p.t,p.x+8,p.y)});ctx.restore()}};
+  const lab=Z.map(x=>dia(x.dia)),eixo={x:{grid:{display:false},border:{display:false},ticks:{color:"#6b7280",maxTicksLimit:8}}};
+  chart("c-rp",{type:"line",data:{labels:lab,datasets:[
+    line("Preço realizado · todos os VELL",todos,"#f0a050"),
+    line("Preço realizado sem os parados desde o lançamento",sem,"#7cc8cf",{fill:"-1",backgroundColor:"rgba(124,200,207,.16)"}),
+    line("Preço do VELL",px,"#e8eaee",{borderWidth:1.5,tension:0})]},
+    plugins:[faixas,rotulos],
+    options:{layout:{padding:{right:92}},plugins:{legend:{labels:{color:"#c8ccd4",boxWidth:18,boxHeight:2,font:{size:11}}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${usd(c.parsed.y,6)}`}}},
+      scales:Object.assign({y:{grid:{color:"#1c2027"},border:{display:false},ticks:{color:"#6b7280",callback:v=>nf(v,4)}}},eixo)}});
+  chart("c-rp-pct",{type:"line",data:{labels:lab,datasets:[line("Rebaixamento",reb,"#f0a050",{fill:true,backgroundColor:"rgba(240,160,80,.14)"})]},
+    plugins:[{id:"rpPct",afterDatasetsDraw(c){const m=c.getDatasetMeta(0).data[n],{ctx}=c;ctx.save();ctx.font="bold 13px system-ui,sans-serif";ctx.textBaseline="middle";ctx.fillStyle="#f0a050";ctx.beginPath();ctx.arc(m.x,m.y,3,0,7);ctx.fill();ctx.fillText(nf(reb[n],1)+"%",m.x+8,m.y);ctx.restore()}}],
+    options:{layout:{padding:{right:60}},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`os parados rebaixam o preço realizado em ${nf(c.parsed.y,1)}%`}}},
+      scales:Object.assign({y:{grid:{color:"#1c2027"},border:{display:false},ticks:{color:"#6b7280",callback:v=>nf(v,0)+"%"}}},eixo)}});
 }
 function rFluxo(){
   const F=D.fluxo,cut=D.gerado_em-RNG[fluxoPer]*3600;
