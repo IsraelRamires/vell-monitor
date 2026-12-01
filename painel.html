@@ -1078,10 +1078,13 @@ function mostrarCarteira(a){
   seg($("cc-tipo"),[["todas","Todas"],["compras","Só compras"],["vendas","Só vendas"],["transf","Só transferências"]],ccTipo,v=>{ccTipo=v;mostrarCarteira(a)},"Mostrar");
   const ops=E.filter(e=>ccTipo==="todas"||(ccTipo==="compras"?e[2]===1:ccTipo==="vendas"?e[2]===2:e[2]===0)).slice().reverse();
   const tipoOp=e=>e[2]===1?'<span class="up">compra</span>':e[2]===2?'<span class="dn">venda</span>':e[1]>0?'<span class="mut">recebeu</span>':'<span class="mut">enviou</span>';
-  const resOp=e=>e[2]===2?(e.length>6?`${res(e[5])} <span class="mut">(${pc(e[5]/e[6]*100,1)})</span>`:'<span class="mut">sem custo</span>'):e[2]===1&&e[1]>0?`<span class="mut">hoje ${pc((px/(e[3]/e[1])-1)*100,1)}</span>`:"";
+  // resultado de cada operação: venda = o que recebeu menos o custo; compra e recebimento = quanto esses VELL valem hoje contra o custo
+const resHoje=e=>e[1]>0&&e[3]>0&&(e[2]===1||e[2]===0)?e[1]*px-e[3]:null;
+const resOp=e=>{if(e[2]===2)return e.length>6?`${res(e[5])} <span class="mut">(${pc(e[5]/e[6]*100,1)})</span>`:'<span class="mut">sem custo</span>';
+  const r=resHoje(e);return r==null?"":`<span class="mut">hoje</span> ${res(r)} <span class="mut">(${pc((px/(e[3]/e[1])-1)*100,1)})</span>`};
   table("tb-cc",[{t:"Quando",f:e=>dtm(e[0]),s:e=>e[0]},{t:"Tipo",f:tipoOp},{t:"VELL",n:1,f:e=>(e[1]>0?"+":"−")+big(Math.abs(e[1])),s:e=>e[1]},
     {t:"Valor",n:1,f:e=>usd(e[3],e[3]<100?2:0),s:e=>e[3]},{t:"Preço",n:1,f:e=>e[1]?usd(e[3]/Math.abs(e[1]),6):"—",s:e=>e[1]?e[3]/Math.abs(e[1]):0},
-    {t:"Resultado da venda",n:1,f:resOp,s:e=>e[2]===2&&e.length>6?e[5]:-1e18},{t:"Transação",f:e=>e[4]?txl(e[4]):"—"}],ops);
+    {t:"Resultado",n:1,f:resOp,s:e=>e[2]===2&&e.length>6?e[5]:resHoje(e)!=null?resHoje(e):-1e18},{t:"Transação",f:e=>e[4]?txl(e[4]):"—"}],ops);
 }
 let ccTipo="todas";
 const DUSTJ=1e-6;
