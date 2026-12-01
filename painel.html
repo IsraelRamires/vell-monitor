@@ -808,7 +808,7 @@ function rRp(){
   const n=Z.length-1,dS=(px[n]/sem[n]-1)*100,dT=(px[n]/todos[n]-1)*100;
   kpis("rp-kpis",[
     ["Preço do VELL",usd(px[n],5),`fechamento de ${dia(Z[n].dia)}`],
-    ["Preço realizado · todos os VELL",usd(todos[n],5),`preço <span class="${dT>=0?"up":"dn"}">${nf(Math.abs(dT),1)}% ${dT>=0?"acima":"abaixo"}</span>`],
+    ["Preço realizado · todos os VELL",usd(todos[n],5),`preço <span class="${dT>=0?"up":"dn"}">${nf(Math.abs(dT),1)}% ${dT>=0?"acima":"abaixo"}</span><br>${big(A.total)} VELL · 100% dos VELL em carteiras`],
     ["Sem os parados desde o lançamento",usd(sem[n],5),`preço <span class="${dS>=0?"up":"dn"}">${nf(Math.abs(dS),1)}% ${dS>=0?"acima":"abaixo"}</span><br>${big(A.qtd)} VELL · ${nf(A.pct,1)}% dos VELL em carteiras`],
     ["VELL parados desde o lançamento",big(A.total-A.qtd)+" VELL",`${nf(100-A.pct,1)}% dos VELL em carteiras · contados a ${usd(PRECO_LANC,2)}`]]);
   const faixas={id:"rpFaixas",beforeDatasetsDraw(c){const {ctx,chartArea:a,scales:{x}}=c,w=Math.max(2,(a.right-a.left)/Z.length);ctx.save();ctx.fillStyle="rgba(255,77,79,.12)";
