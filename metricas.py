@@ -26,6 +26,10 @@ KNOWN = {
     "0xc765bddb93b0d1c1a88282ba0fa6b2d00e3e0c83": "Cofre Unicrypt (travado)",
     "0xae7e6cabad8d80f0b4e1c4dde2a5db7201ef1252": "Cofre Mudra (travado)",
 }
+# Contrato de staking do VELL: os VELL depositados continuam sendo de quem depositou (saldo, custo e lucro/prejuízo
+# ficam na carteira de origem); o que sai dele (evento Claimed) é recompensa, com custo zero.
+STAKE = "0x1640299b425362e00fbc82e35b25edf9981b142c"
+KNOWN[STAKE] = "Staking VELL (dos holders)"
 BURN_ADDRS = {ZERO, DEAD}
 TZ = C.TZ_OFFSET_HOURS * 3600                       # fuso para mostrar datas e horas (Brasília)
 DTZ = -int(getattr(C, "FECHAMENTO_DIA_UTC", 0)) * 3600  # dias fecham às 00:00 UTC = 21:00 de Brasília
@@ -182,6 +186,8 @@ def build():
     dist_hubs = {a for a in (owner, deployer) if a}
     # --- Short-Term Holders: cada carteira guarda "lotes" [quando recebeu, quantidade, preço de custo]
     lots = defaultdict(deque)
+    stake = defaultdict(float)     # VELL que cada carteira tem depositado no staking
+    recomp = defaultdict(float)    # recompensas de staking recebidas por carteira
     # limites de idade de um lote; "tudo" = recebido antes do lançamento e nunca movido desde então
     STH_THR = {"1d": DAY, "7d": 7 * DAY, "30d": 30 * DAY, "180d": 180 * DAY, "365d": 365 * DAY, "tudo": None}
 
@@ -227,14 +233,14 @@ def build():
                     novo_ = idade < lim_de(k, ts_fim)
                     r_ = res[k] if novo_ else resl[k]
                     r_["qtd"] += lt[1]
-                    if lt[3]:
+                    if lt[3] == 1:
                         r_["qtd_ref"] += lt[1]
                     if lt[1] > DUST:
                         if novo_:
                             tem[k] = True
                         else:
                             teml[k] = True
-                    if lt[2]:
+                    if lt[2] is not None:
                         r_["custo"] += lt[1] * lt[2]; r_["qtd_custo"] += lt[1]
                         if px and lt[2] <= px:
                             r_["lucro"] += lt[1]
@@ -329,6 +335,14 @@ def build():
         # o custo acompanha o VELL: quem envia "entrega" os seus lotes (com o custo de cada um) e quem recebe herda esse custo.
         # Por isso as saídas são processadas antes das entradas da mesma transação.
         saidas_tx = defaultdict(deque)     # remetente -> pedaços enviados [quantidade, custo]
+        # staking: depósitos (quem depositou -> VELL) e recompensas (quem recebeu -> VELL) nesta transação.
+        # Taxas repartidas em 4 partes iguais (uma delas vai para a queima) não são depósito.
+        dep_tx, rew_tx = defaultdict(float), defaultdict(float)
+        for f_, t_, v_, _ in e["tr"]:
+            if t_ == STAKE and f_ != STAKE and v_ > 0 and not any(t2 in BURN_ADDRS and abs(v2 - v_) < 1e-9 for _, t2, v2, _ in e["tr"]):
+                dep_tx[f_] += v_
+            elif f_ == STAKE and t_ != STAKE and v_ > 0:
+                rew_tx[t_] += v_
 
         def custo_recebido(a_, d_):
             """Preço de custo (US$ por VELL) de um recebimento por transferência."""
@@ -343,7 +357,7 @@ def build():
                 while falta_ > 1e-12 and pz_:
                     p_ = pz_[0]
                     usa_ = min(falta_, p_[0])
-                    q_ += usa_; c_ += usa_ * (p_[1] if p_[1] else (fb_ or 0))
+                    q_ += usa_; c_ += usa_ * (p_[1] if p_[1] is not None else (fb_ or 0))
                     p_[0] -= usa_; falta_ -= usa_
                     if p_[0] <= 1e-12:
                         pz_.popleft()
@@ -374,7 +388,22 @@ def build():
             if w["first"] is None:
                 w["first"] = ts
             w["last"] = ts
-            is_trader = trade is not None and trade["who"] == a
+            dep_, rew_ = dep_tx.get(a, 0.0), rew_tx.get(a, 0.0)
+            if dep_ or rew_:
+                if dep_:          # depósito no staking: os VELL seguem da carteira (lotes e custo ficam como estão)
+                    stake[a] += dep_
+                    custo_m = w["cost"] / w["qty"] if w["qty"] > 0 and w["cost"] > 0 else (cur_px or REF or 0)
+                    cart_ev[a].append([ts, round(-dep_, 6), 3, round(dep_ * custo_m, 4), tx])
+                if rew_:          # recompensa do staking: VELL novo, custo zero (o valor de hoje é ganho)
+                    recomp[a] += rew_
+                    cart_ev[a].append([ts, round(rew_, 6), 4, round(rew_ * (cur_px or 0), 4), tx])
+                    if a not in dist_hubs:
+                        lots[a].append([ts, rew_, 0.0, 2])
+                    w["in_tok"] += rew_; w["qty"] += rew_
+                d = d + dep_ - rew_
+                if abs(d) < 1e-9:
+                    continue
+            is_trader =trade is not None and trade["who"] == a
             # histórico da carteira (aba Minha carteira):
             # [quando, VELL (+/-), 1=compra 2=venda 0=transferência, US$, transação]
             # + nas vendas: [resultado da venda (US$), custo dos VELL vendidos (US$)] — só a parte com custo conhecido
@@ -410,7 +439,7 @@ def build():
                             saidas_tx[a].append([usa - max(uv, 0), lt[2]])
                             env_q += usa - max(uv, 0); env_c += (usa - max(uv, 0)) * (lt[2] or 0)
                         if uv > 0 and pv_:
-                            if lt[2]:      # resultado da venda, lote a lote (preço de venda - custo do lote)
+                            if lt[2] is not None:      # resultado da venda, lote a lote (preço de venda - custo do lote)
                                 w["real_lot"] += uv * (pv_ - lt[2]); w["custo_vendido"] += uv * lt[2]
                                 r_venda += uv * (pv_ - lt[2]); c_venda += uv * lt[2]
                             else:
@@ -418,21 +447,21 @@ def build():
                             idade = ts - lt[0]
                             for k_ in STH_THR:
                                 if idade < lim_de(k_, ts):
-                                    if lt[2]:
+                                    if lt[2] is not None:
                                         acc_ = sth_venda[k_][d_now_]
                                         acc_[0] += uv * pv_; acc_[1] += uv * lt[2]; acc_[2] += uv
                                         sth_ev[k_].append((ts, uv * pv_, uv * lt[2], uv, uv * pv_))
                                 else:
                                     acc_ = lth_venda[k_][d_now_]
                                     acc_[2] += uv; acc_[3] += uv * pv_
-                                    if lt[2]:
+                                    if lt[2] is not None:
                                         acc_[0] += uv * pv_; acc_[1] += uv * lt[2]
-                                    lth_ev[k_].append((ts, uv * pv_ if lt[2] else 0.0, uv * lt[2] if lt[2] else 0.0, uv, uv * pv_))
+                                    lth_ev[k_].append((ts, uv * pv_ if lt[2] is not None else 0.0, uv * lt[2] if lt[2] is not None else 0.0, uv, uv * pv_))
                         resta_v -= uv
                         lt[1] -= usa; falta -= usa
                         if lt[1] <= 1e-12:
                             dq_.popleft()
-                    if ev_[2] == 2 and c_venda > 0:
+                    if ev_[2] == 2 and (c_venda > 0 or r_venda > 0):
                         ev_ += [round(r_venda, 4), round(c_venda, 4)]
                     elif ev_[2] == 0 and env_q > 0 and env_c > 0:
                         # enviado: sai pelo custo dos lotes (o que faltar de histórico, pelo preço da hora)
@@ -595,7 +624,7 @@ def build():
         avg_buy = w["buy_usd"] / w["buy_tok"] if w["buy_tok"] else None
         avg_sell = w["sell_usd"] / w["sell_tok"] if w["sell_tok"] else None
         avg_cost = w["cost"] / w["qty"] if w["qty"] > DUST and w["cost"] > 0 else None
-        unreal = b * price - w["cost"] if w["buy_tok"] or (REF and w["in_tok"]) else None
+        unreal = (b + stake.get(a, 0.0)) * price - w["cost"] if w["buy_tok"] or (REF and w["in_tok"]) else None
         origem =("comprou no pool" if w["buy_tok"] and not w["in_tok"] else
                   "recebeu por transferência" if w["in_tok"] and not w["buy_tok"] else
                   "comprou e recebeu" if w["buy_tok"] else "—")
@@ -606,7 +635,8 @@ def build():
                 "recebeu": w["in_tok"], "enviou": w["out_tok"], "n_compras": w["n_buy"], "n_vendas": w["n_sell"],
                 "preco_medio_compra": avg_buy, "preco_medio_venda": avg_sell, "custo_medio": avg_cost,
                 "lucro_realizado": w["realized"] if w["n_sell"] else None, "lucro_aberto": unreal,
-                "primeira": w["first"], "ultima": w["last"], "origem": origem, "do_dono": w["from_owner"]}
+                "primeira": w["first"], "ultima": w["last"], "origem": origem, "do_dono": w["from_owner"],
+                "em_staking": stake.get(a, 0.0), "recompensas": recomp.get(a, 0.0)}
 
     top = [wallet_row(a, b) for a, b in holders[:150]]
     non_pool = [(a, b) for a, b in holders if a not in (C.PAIR, C.TOKEN)]
@@ -632,7 +662,7 @@ def build():
     for a, w in W.items():
         if a in special or not (w["n_buy"] or w["n_sell"]):
             continue
-        b = max(bal.get(a, 0.0), 0.0)
+        b = max(bal.get(a, 0.0), 0.0) + stake.get(a, 0.0)      # inclui o que está no staking
         unreal = b * price - w["cost"] if w["buy_tok"] else 0.0
         pnl.append({"end": a, "rotulo": label(a), "realizado": w["realized"], "aberto": unreal,
                     "total": w["realized"] + unreal, "comprou_usd": w["buy_usd"], "vendeu_usd": w["sell_usd"],
@@ -641,26 +671,26 @@ def build():
 
     # consulta de carteira: todas as carteiras, compactas (vai num arquivo separado, api/carteiras)
     CAMPOS_CART = ["saldo", "comprou", "comprou_usd", "n_compras", "vendeu", "vendeu_usd", "n_vendas", "recebeu", "enviou",
-                   "realizado", "custo_vendido", "venda_sem_custo", "custo_saldo", "qtd_com_custo", "qtd_sem_custo", "primeira", "ultima", "tipo", "rotulo", "qtd_transf"]
+                   "realizado", "custo_vendido", "venda_sem_custo", "custo_saldo", "qtd_com_custo", "qtd_sem_custo", "primeira", "ultima", "tipo", "rotulo", "qtd_transf", "em_staking", "recompensas"]
     carteiras_idx = {}
     for a, w in W.items():
         if a in special:
             continue
-        b = max(bal.get(a, 0.0), 0.0)
+        b = max(bal.get(a, 0.0), 0.0) + stake.get(a, 0.0)      # saldo do dono = carteira + staking
         c_ = q_ = s_ = t_ = 0.0
         for lt in lots.get(a, ()):
             if lt[1] <= DUST:
                 continue
-            if lt[3]:
+            if lt[3] == 1:
                 t_ += lt[1]
-            if lt[2]:
+            if lt[2] is not None:
                 c_ += lt[1] * lt[2]; q_ += lt[1]
             else:
                 s_ += lt[1]
         r6 = lambda x: round(x, 6)
         carteiras_idx[a] = [r6(b), r6(w["buy_tok"]), r6(w["buy_usd"]), w["n_buy"], r6(w["sell_tok"]), r6(w["sell_usd"]), w["n_sell"],
                             r6(w["in_tok"]), r6(w["out_tok"]), r6(w["real_lot"]), r6(w["custo_vendido"]), r6(w["venda_sem_custo"]), r6(c_), r6(q_), r6(s_), w["first"], w["last"],
-                            kind(a), label(a), r6(t_)]
+                            kind(a), label(a), r6(t_), r6(stake.get(a, 0.0)), r6(recomp.get(a, 0.0))]
 
     # grupos de carteiras ligadas por transferências diretas
     hubs = {a for a, s in edges.items() if len(s) > 15} | dist_hubs
@@ -818,7 +848,13 @@ def build():
     # ------------------------------------------------------------ custo dos holders (suporte/resistência)
     bands = defaultdict(float)
     in_profit = in_loss = no_cost = 0.0
+    dono_ = defaultdict(float)          # saldo de cada dono: carteira + o que depositou no staking
     for a, b in non_pool:
+        if a != STAKE:
+            dono_[a] += b
+    for a, s in stake.items():
+        dono_[a] += s
+    for a, b in dono_.items():
         w = W.get(a)
         if not w or w["qty"] <= DUST:
             continue
@@ -1400,7 +1436,7 @@ def build():
             "custo": {"faixas": cost_bands, "em_lucro": in_profit, "em_prejuizo": in_loss, "sem_custo": no_cost,
                       "pct_lucro": in_profit / total_supply * 100, "pct_prejuizo": in_loss / total_supply * 100,
                       "pct_sem_custo": no_cost / total_supply * 100,
-                      "pct_transf": sum(lt[1] for a_, dq in lots.items() if a_ not in (C.PAIR, C.TOKEN) for lt in dq if lt[3] and lt[1] > 0) / total_supply * 100},
+                      "pct_transf": sum(lt[1] for a_, dq in lots.items() if a_ not in (C.PAIR, C.TOKEN) for lt in dq if lt[3] == 1 and lt[1] > 0) / total_supply * 100},
         },
         "fluxo": {
             "recentes": [trade_out(t) for t in trades[-400:][::-1]],

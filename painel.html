@@ -268,7 +268,7 @@ header #status{margin-left:0}
     </ul>
     <h4>Limites</h4>
     <ul><li>É o mesmo indicador usado no Bitcoin, em que se excluem as moedas paradas há mais de 10 anos. Como o VELL é novo, aqui o corte é "parado desde antes do lançamento".</li>
-    <li>O pool, o contrato, os cofres de bloqueio, a queima e as carteiras do dono e do criador ficam de fora. Transferir VELL para outra carteira conta como movimento, mas o custo acompanha o VELL: quem recebe herda o custo de quem enviou. Isso vale também para depósitos em staking.</li></ul>
+    <li>O pool, o contrato, os cofres de bloqueio, a queima e as carteiras do dono e do criador ficam de fora. Transferir VELL para outra carteira conta como movimento, mas o custo acompanha o VELL: quem recebe herda o custo de quem enviou. Depósitos no staking não contam como movimento: os VELL continuam sendo de quem depositou, com o mesmo custo e a mesma idade.</li></ul>
   </div>
   <div class="grid" id="rp-kpis"></div>
   <div class="card" style="background:#0b0d11"><div class="chart" style="height:420px"><canvas id="c-rp"></canvas></div>
@@ -439,7 +439,8 @@ header #status{margin-left:0}
   <p class="exp">Cole o endereço de uma carteira da BSC para ver o saldo, o preço médio de compra dos VELL que ela ainda tem, se está no lucro ou no prejuízo, o resultado de cada venda e todas as operações. A consulta é feita aqui no seu navegador; o endereço não é guardado.</p>
   <div class="card ajuda-txt" id="cc-ajuda" style="display:none">
     <h4>Como o resultado é calculado</h4>
-    <ul><li><b>Custo de cada VELL:</b> o preço pago na compra no pool. VELL recebido por transferência até o início das negociações (07/10/2026, 20:29) entra a US$ 0,01, o preço de lançamento (pré-venda ou migração do token antigo). Depois disso, o custo acompanha o VELL: quem recebe herda o custo dos VELL de quem enviou. Exemplo: VELL da pré-venda colocado em staking continua custando US$ 0,01. Só quando a carteira de origem não tem histórico vale o preço de mercado da hora.</li>
+    <ul><li><b>Custo de cada VELL:</b> o preço pago na compra no pool. VELL recebido por transferência até o início das negociações (07/10/2026, 20:29) entra a US$ 0,01, o preço de lançamento (pré-venda ou migração do token antigo). Depois disso, o custo acompanha o VELL: quem recebe herda o custo dos VELL de quem enviou. Só quando a carteira de origem não tem histórico vale o preço de mercado da hora.</li>
+    <li><b>Staking:</b> os VELL depositados no staking continuam sendo da carteira. Entram no saldo, mantêm o custo e o lucro ou prejuízo deles aparece aqui. As recompensas resgatadas do staking entram com custo zero: o valor delas é ganho.</li>
     <li><b>Resultado em aberto:</b> quanto o saldo atual vale hoje menos quanto ele custou. Só vira lucro ou prejuízo de verdade se vender.</li>
     <li><b>Resultado das vendas:</b> o que recebeu em cada venda menos o custo dos VELL vendidos. Os VELL mais antigos da carteira saem primeiro.</li>
     <li><b>Preço para empatar:</b> o custo médio dos VELL que a carteira tem hoje.</li>
@@ -848,7 +849,8 @@ function cartRp(a,ev){
   for(const h of fins){
     const fim=h[0]+3599;
     while(j<E.length&&E[j][0]<=fim){const e=E[j++],q=e[1];
-      if(q>0)lots.push([e[0],q,q?e[3]/q:0]);
+      if(e[2]===3)continue;                       // depósito no staking: os VELL continuam da carteira
+      if(q>0)lots.push([e[0],q,e[2]===4?0:(q?e[3]/q:0)]);   // recompensa do staking: custo zero
       else{let f=-q;while(f>1e-9&&lots.length){const l=lots[0],u=Math.min(f,l[1]);l[1]-=u;f-=u;if(l[1]<=1e-9)lots.shift()}}}
     let qt=0,ct=0,qs=0,cs=0;for(const l of lots){qt+=l[1];ct+=l[1]*l[2];if(l[0]>corte){qs+=l[1];cs+=l[1]*l[2]}}
     if(!qt&&!lab.length)continue;
@@ -1031,7 +1033,7 @@ function mostrarCarteira(a){
   h+=`<div class="card cc-status ${stCls}"><div class="l mut">Status atual dos VELL em carteira</div><div class="st">${stTxt}</div>`+
      (aberto!=null?`<div>${res(aberto)} (${pc(abertoPct,1)}) · preço médio de ${D.preco_ref_transf?"custo":"compra"} ${usd(empate,6)} · preço agora ${usd(px,6)}</div>`:`<div class="mut">${w.saldo>DUSTJ?"Os VELL desta carteira chegaram sem preço de compra conhecido (distribuição inicial).":"A carteira não tem VELL hoje; veja abaixo o resultado das vendas."}</div>`)+`</div>`;
   h+=`<div class="grid" id="cc-kpis">${[
-    ["Saldo atual",big(w.saldo)+" VELL",`vale ${usd(valor,valor<100?2:0)} hoje`],
+    ["Saldo atual",big(w.saldo)+" VELL",`vale ${usd(valor,valor<100?2:0)} hoje${w.em_staking>DUSTJ?`<br>inclui ${big(w.em_staking)} VELL no staking`:""}`],
     [D.preco_ref_transf?"Preço médio de custo":"Preço médio de compra",empate?usd(empate,6):"—",empate?`dos ${big(w.qtd_com_custo)} VELL que ainda tem · é o preço para empatar`:"sem VELL com custo conhecido"],
     ["Resultado em aberto",res(aberto),aberto==null?"sem VELL com custo conhecido":`${pc(abertoPct,1)} · custo ${usd(w.custo_saldo,w.custo_saldo<100?2:0)} · vale ${usd(valorCusto,valorCusto<100?2:0)}`],
     ["Resultado das vendas",w.custo_vendido>0?res(real):"—",realPct!=null?`${pc(realPct,1)} sobre o custo do que vendeu`:w.n_vendas?"só vendeu VELL sem custo":"não vendeu"],
@@ -1042,10 +1044,11 @@ function mostrarCarteira(a){
   const PER=[["24h","24 horas",86400],["7d","7 dias",7*86400],["30d","30 dias",30*86400],["365d","365 dias",365*86400],["tudo","Desde o lançamento",0]];
   const pz=PER.find(x=>x[0]===ccPer)||PER[4],ini=pz[2]?D.gerado_em-pz[2]:0,ev=(CEV[a.slice(2,4)]||{})[a]||[];
   const E=ev.filter(e=>e[0]>=ini),soma=(f,k)=>E.filter(f).reduce((s,e)=>s+(k==="t"?Math.abs(e[1]):e[3]),0);
-  let saldoIni=w.saldo-E.reduce((s,e)=>s+e[1],0);if(Math.abs(saldoIni)<1e-3||!pz[2])saldoIni=pz[2]?Math.max(saldoIni,0):0;
+  let saldoIni=w.saldo-E.reduce((s,e)=>s+(e[2]===3?0:e[1]),0);   // depósito no staking não muda o saldo do donoif(Math.abs(saldoIni)<1e-3||!pz[2])saldoIni=pz[2]?Math.max(saldoIni,0):0;
   const hIni=pz[2]?D.horas.filter(x=>x[0]<=ini).pop():null,pxIni=hIni?hIni[1]:0,valorIni=saldoIni*pxIni;
   const cT=soma(e=>e[2]===1,"t"),cU=soma(e=>e[2]===1,"u"),cN=E.filter(e=>e[2]===1).length;
   const vT=soma(e=>e[2]===2,"t"),vU=soma(e=>e[2]===2,"u"),vN=E.filter(e=>e[2]===2).length;
+  const sT=soma(e=>e[2]===3,"t"),sU=soma(e=>e[2]===3,"u"),gT=soma(e=>e[2]===4,"t"),gU=soma(e=>e[2]===4,"u");
   const rT=soma(e=>e[2]===0&&e[1]>0,"t"),rU=soma(e=>e[2]===0&&e[1]>0,"u"),eT=soma(e=>e[2]===0&&e[1]<0,"t"),eU=soma(e=>e[2]===0&&e[1]<0,"u");
   const resP=vU+valor-cU-valorIni-rU+eU,baseP=valorIni+cU+rU,pctP=baseP>0?resP/baseP*100:null;
   const refTxt=D.preco_ref_transf?"pelo custo herdado":"no preço da hora";
@@ -1059,6 +1062,8 @@ function mostrarCarteira(a){
     <tr><td>Vendas no pool</td><td class="n">${nf(vN)} vendas · ${big(vT)} VELL · ${usd(vU,vU<100?2:0)}</td></tr>
     <tr><td>Recebeu por transferência</td><td class="n">${big(rT)} VELL${rT>0?` · ${usd(rU,rU<100?2:0)} ${refTxt}`:""}</td></tr>
     <tr><td>Enviou por transferência</td><td class="n">${big(eT)} VELL${eT>0?` · ${usd(eU,eU<100?2:0)} ${refTxt}`:""}</td></tr>
+    ${sT>0||w.em_staking>DUSTJ?`<tr><td>Depositou no staking<div class="mut" style="font-size:12px">continuam sendo da carteira e entram no saldo</div></td><td class="n">${big(sT)} VELL${sT>0?` · custo ${usd(sU,sU<100?2:0)}`:""} · no staking hoje: ${big(w.em_staking||0)} VELL</td></tr>`:""}
+    ${gT>0?`<tr><td>Recompensas do staking<div class="mut" style="font-size:12px">custo zero: o valor delas é ganho</div></td><td class="n">${big(gT)} VELL · valiam ${usd(gU,gU<100?2:0)} ao resgatar · valem ${usd(gT*px,gT*px<100?2:0)} hoje</td></tr>`:""}
     <tr><td>Primeira movimentação</td><td class="n">${dtm(w.primeira)}</td></tr>
     <tr><td>Última movimentação</td><td class="n">${dtm(w.ultima)} (${ago(w.ultima)} atrás)</td></tr>
     <tr style="border-top:2px solid var(--line)"><td><b>Saldo total de lucro ou prejuízo</b><div class="mut" style="font-size:12px">${nomeP}</div></td><td class="n"><b style="font-size:16px">${res(resP)}</b>${pctP!=null?` (${pc(pctP,1)})`:""}<div class="mut" style="font-size:12px">${formula}</div></td></tr></tbody></table></div>`;
@@ -1075,13 +1080,14 @@ function mostrarCarteira(a){
   h+=`<h2 style="font-size:15px">Todas as operações ${nomeP}</h2><div class="seg" id="cc-tipo"></div><div class="card scroll" id="tb-cc"></div>`;
   out.innerHTML=h;
   cartRp(a,ev);
-  seg($("cc-tipo"),[["todas","Todas"],["compras","Só compras"],["vendas","Só vendas"],["transf","Só transferências"]],ccTipo,v=>{ccTipo=v;mostrarCarteira(a)},"Mostrar");
-  const ops=E.filter(e=>ccTipo==="todas"||(ccTipo==="compras"?e[2]===1:ccTipo==="vendas"?e[2]===2:e[2]===0)).slice().reverse();
-  const tipoOp=e=>e[2]===1?'<span class="up">compra</span>':e[2]===2?'<span class="dn">venda</span>':e[1]>0?'<span class="mut">recebeu</span>':'<span class="mut">enviou</span>';
+  seg($("cc-tipo"),[["todas","Todas"],["compras","Só compras"],["vendas","Só vendas"],["transf","Só transferências"],["staking","Só staking"]],ccTipo,v=>{ccTipo=v;mostrarCarteira(a)},"Mostrar");
+  const ops=E.filter(e=>ccTipo==="todas"||(ccTipo==="compras"?e[2]===1:ccTipo==="vendas"?e[2]===2:ccTipo==="staking"?e[2]>=3:e[2]===0)).slice().reverse();
+  const tipoOp=e=>e[2]===1?'<span class="up">compra</span>':e[2]===2?'<span class="dn">venda</span>':e[2]===3?'<span style="color:#7cc8cf">depositou no staking</span>':e[2]===4?'<span style="color:#f7b500">recompensa do staking</span>':e[1]>0?'<span class="mut">recebeu</span>':'<span class="mut">enviou</span>';
   // resultado de cada operação: venda = o que recebeu menos o custo; compra e recebimento = quanto esses VELL valem hoje contra o custo
-const resHoje=e=>e[1]>0&&e[3]>0&&(e[2]===1||e[2]===0)?e[1]*px-e[3]:null;
+const resHoje=e=>e[2]===4&&e[1]>0?e[1]*px:e[2]===3&&e[3]>0?-e[1]*px-e[3]:e[1]>0&&e[3]>0&&(e[2]===1||e[2]===0)?e[1]*px-e[3]:null;
 const resOp=e=>{if(e[2]===2)return e.length>6?`${res(e[5])} <span class="mut">(${pc(e[5]/e[6]*100,1)})</span>`:'<span class="mut">sem custo</span>';
-  const r=resHoje(e);return r==null?"":`<span class="mut">hoje</span> ${res(r)} <span class="mut">(${pc((px/(e[3]/e[1])-1)*100,1)})</span>`};
+  const r=resHoje(e);if(r==null)return"";if(e[2]===4)return `<span class="mut">ganho hoje</span> ${res(r)}`;
+  return `<span class="mut">hoje</span> ${res(r)} <span class="mut">(${pc((px/(e[3]/Math.abs(e[1]))-1)*100,1)})</span>`};
   table("tb-cc",[{t:"Quando",f:e=>dtm(e[0]),s:e=>e[0]},{t:"Tipo",f:tipoOp},{t:"VELL",n:1,f:e=>(e[1]>0?"+":"−")+big(Math.abs(e[1])),s:e=>e[1]},
     {t:"Valor",n:1,f:e=>usd(e[3],e[3]<100?2:0),s:e=>e[3]},{t:"Preço",n:1,f:e=>e[1]?usd(e[3]/Math.abs(e[1]),6):"—",s:e=>e[1]?e[3]/Math.abs(e[1]):0},
     {t:"Resultado",n:1,f:resOp,s:e=>e[2]===2&&e.length>6?e[5]:resHoje(e)!=null?resHoje(e):-1e18},{t:"Transação",f:e=>e[4]?txl(e[4]):"—"}],ops);
