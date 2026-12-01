@@ -12,6 +12,10 @@ SYMBOL = "VELL"
 DECIMALS = 18
 CREATION_BLOCK = 100_796_654        # bloco em que o contrato foi criado (27/05/2026)
 LAUNCH_TS = 1791331200              # 07/10/2026 00:00 UTC — início das negociações
+# Preço de aquisição usado para todo VELL recebido por transferência (inclusive antes do lançamento):
+# o preço de lançamento. Não dá para saber se veio da pré-venda, da migração do token antigo ou de outra carteira.
+# None = usar o preço de mercado no momento da transferência.
+PRECO_REF_TRANSF = 0.01
 
 # --- Fontes de dados ---------------------------------------------------------
 # Servidores públicos da BSC. O primeiro tem o histórico completo (arquivo);

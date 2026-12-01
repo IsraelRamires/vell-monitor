@@ -206,13 +206,15 @@ def build():
                 s_[0] += x[1]; s_[1] += x[2]; s_[2] += x[3]; s_[3] += x[4]
         return s_
     cur_px = None                      # preço de mercado em dólar no momento da transação
+    # VELL recebido por transferência entra por este preço de aquisição (o de lançamento); None = preço de mercado da hora
+    REF = getattr(C, "PRECO_REF_TRANSF", None)
     snap_day = None
     launch_day = local_day(C.LAUNCH_TS)
 
     def sth_foto(ts_fim, px):
         """Soma, para cada limite de idade, os tokens recebidos há menos tempo que o limite."""
-        res = {k: {"qtd": 0.0, "custo": 0.0, "qtd_custo": 0.0, "lucro": 0.0, "cart": 0} for k in STH_THR}
-        resl = {k: {"qtd": 0.0, "custo": 0.0, "qtd_custo": 0.0, "lucro": 0.0, "cart": 0} for k in STH_THR}
+        res = {k: {"qtd": 0.0, "custo": 0.0, "qtd_custo": 0.0, "lucro": 0.0, "cart": 0, "qtd_ref": 0.0} for k in STH_THR}
+        resl = {k: {"qtd": 0.0, "custo": 0.0, "qtd_custo": 0.0, "lucro": 0.0, "cart": 0, "qtd_ref": 0.0} for k in STH_THR}
         total = 0.0
         for a_, dq in lots.items():
             tem = {k: False for k in STH_THR}
@@ -224,6 +226,8 @@ def build():
                     novo_ = idade < lim_de(k, ts_fim)
                     r_ = res[k] if novo_ else resl[k]
                     r_["qtd"] += lt[1]
+                    if lt[3]:
+                        r_["qtd_ref"] += lt[1]
                     if lt[1] > DUST:
                         if novo_:
                             tem[k] = True
@@ -352,13 +356,15 @@ def build():
             elif is_trader and trade["lado"] == "venda" and d < 0:
                 ev_ = [ts, round(d, 6), 2, round(trade["usd"], 4), tx]
             else:
-                ev_ = [ts, round(d, 6), 0, round(abs(d) * (cur_px or 0), 4), tx]
+                ev_ = [ts, round(d, 6), 0, round(abs(d) * (REF or cur_px or 0), 4), tx]
             cart_ev[a].append(ev_)
             r_venda = c_venda = 0.0
             if a not in dist_hubs:
                 if d > 0:
-                    custo_ = trade["usd"] / d if (is_trader and trade["lado"] == "compra") else cur_px
-                    lots[a].append([ts, d, custo_])
+                    comprou_ = is_trader and trade["lado"] == "compra"
+                    custo_ = trade["usd"] / d if comprou_ else (REF or cur_px)
+                    # [quando recebeu, quantidade, preço de custo, 1 = recebido por transferência]
+                    lots[a].append([ts, d, custo_, 0 if comprou_ else 1])
                 else:
                     falta, dq_ = -d, lots[a]
                     venda_ = is_trader and trade["lado"] == "venda"
@@ -406,6 +412,8 @@ def build():
                 w["cost"] -= avg * part; w["qty"] = max(0.0, w["qty"] - sold)
             elif d > 0:
                 w["in_tok"] += d; w["qty"] += d
+                if REF:
+                    w["cost"] += d * REF
             else:
                 out = -d
                 w["out_tok"] += out
@@ -439,7 +447,7 @@ def build():
             custo_med = r_["custo"] / r_["qtd_custo"] if r_["qtd_custo"] else None
             v7, c7 = janela_ev(sth_ev[k], now - 7 * DAY, now + 1)[:2]   # últimos 7 dias corridos (7 x 24h)
             sth[k] ={"agora": {"qtd": r_["qtd"], "pct": r_["qtd"] / total_now * 100 if total_now else 0, "total": total_now,
-                                "longo": total_now - r_["qtd"], "carteiras": r_["cart"], "custo": custo_med,
+                                "longo": total_now - r_["qtd"], "carteiras": r_["cart"], "custo": custo_med, "qtd_ref": r_["qtd_ref"],
                                 "mvrv": cur_px / custo_med if custo_med else None,
                                 "pct_lucro": r_["lucro"] / r_["qtd_custo"] * 100 if r_["qtd_custo"] else None,
                                 "resultado_usd": r_["qtd_custo"] * cur_px - r_["custo"] if r_["qtd_custo"] else None,
@@ -454,7 +462,7 @@ def build():
             ant = next((x for x in reversed(ser[:-7]) ), None) if len(ser) > 7 else None
             lth[k] = {"agora": {"qtd": r_["qtd"], "pct": r_["qtd"] / total_now * 100 if total_now else 0, "total": total_now,
                                 "carteiras": r_["cart"], "custo": custo_med, "qtd_custo": r_["qtd_custo"],
-                                "sem_custo": r_["qtd"] - r_["qtd_custo"],
+                                "sem_custo": r_["qtd"] - r_["qtd_custo"], "qtd_ref": r_["qtd_ref"],
                                 "mvrv": cur_px / custo_med if custo_med else None,
                                 "pct_lucro": r_["lucro"] / r_["qtd_custo"] * 100 if r_["qtd_custo"] else None,
                                 "resultado_usd": r_["qtd_custo"] * cur_px - r_["custo"] if r_["qtd_custo"] else None,
@@ -550,8 +558,8 @@ def build():
         avg_buy = w["buy_usd"] / w["buy_tok"] if w["buy_tok"] else None
         avg_sell = w["sell_usd"] / w["sell_tok"] if w["sell_tok"] else None
         avg_cost = w["cost"] / w["qty"] if w["qty"] > DUST and w["cost"] > 0 else None
-        unreal = b * price - w["cost"] if w["buy_tok"] else None
-        origem = ("comprou no pool" if w["buy_tok"] and not w["in_tok"] else
+        unreal = b * price - w["cost"] if w["buy_tok"] or (REF and w["in_tok"]) else None
+        origem =("comprou no pool" if w["buy_tok"] and not w["in_tok"] else
                   "recebeu por transferência" if w["in_tok"] and not w["buy_tok"] else
                   "comprou e recebeu" if w["buy_tok"] else "—")
         return {"end": a, "rotulo": label(a), "tipo": kind(a), "faixa": tier(b), "saldo": b,
@@ -596,16 +604,18 @@ def build():
 
     # consulta de carteira: todas as carteiras, compactas (vai num arquivo separado, api/carteiras)
     CAMPOS_CART = ["saldo", "comprou", "comprou_usd", "n_compras", "vendeu", "vendeu_usd", "n_vendas", "recebeu", "enviou",
-                   "realizado", "custo_vendido", "venda_sem_custo", "custo_saldo", "qtd_com_custo", "qtd_sem_custo", "primeira", "ultima", "tipo", "rotulo"]
+                   "realizado", "custo_vendido", "venda_sem_custo", "custo_saldo", "qtd_com_custo", "qtd_sem_custo", "primeira", "ultima", "tipo", "rotulo", "qtd_transf"]
     carteiras_idx = {}
     for a, w in W.items():
         if a in special:
             continue
         b = max(bal.get(a, 0.0), 0.0)
-        c_ = q_ = s_ = 0.0
+        c_ = q_ = s_ = t_ = 0.0
         for lt in lots.get(a, ()):
             if lt[1] <= DUST:
                 continue
+            if lt[3]:
+                t_ += lt[1]
             if lt[2]:
                 c_ += lt[1] * lt[2]; q_ += lt[1]
             else:
@@ -613,7 +623,7 @@ def build():
         r6 = lambda x: round(x, 6)
         carteiras_idx[a] = [r6(b), r6(w["buy_tok"]), r6(w["buy_usd"]), w["n_buy"], r6(w["sell_tok"]), r6(w["sell_usd"]), w["n_sell"],
                             r6(w["in_tok"]), r6(w["out_tok"]), r6(w["real_lot"]), r6(w["custo_vendido"]), r6(w["venda_sem_custo"]), r6(c_), r6(q_), r6(s_), w["first"], w["last"],
-                            kind(a), label(a)]
+                            kind(a), label(a), r6(t_)]
 
     # grupos de carteiras ligadas por transferências diretas
     hubs = {a for a, s in edges.items() if len(s) > 15} | dist_hubs
@@ -1308,7 +1318,7 @@ def build():
                 "saldo": max(bal.get(a, 0.0), 0.0), "taxa": t["tax"]}
 
     out = {
-        "gerado_em": now, "ultima_coleta": int(meta.get("last_update") or 0), "ultimo_bloco": int(meta.get("last_block") or 0),
+        "gerado_em": now, "preco_ref_transf": REF, "ultima_coleta": int(meta.get("last_update") or 0), "ultimo_bloco": int(meta.get("last_block") or 0),
         "simbolo": C.SYMBOL, "grande_tok": C.BIG_TRADE_TOK, "token": C.TOKEN, "par": C.PAIR, "tz": C.TZ_OFFSET_HOURS, "dia_tz": DTZ // 3600, "lancamento": launch,
         "resumo": {
             "preco": price, "preco_bnb": price_bnb, "bnb_usd": bnb_now,
@@ -1352,7 +1362,8 @@ def build():
                          "vendido_usd": sum(x["vendeu_usd"] for x in insiders)},
             "custo": {"faixas": cost_bands, "em_lucro": in_profit, "em_prejuizo": in_loss, "sem_custo": no_cost,
                       "pct_lucro": in_profit / total_supply * 100, "pct_prejuizo": in_loss / total_supply * 100,
-                      "pct_sem_custo": no_cost / total_supply * 100},
+                      "pct_sem_custo": no_cost / total_supply * 100,
+                      "pct_transf": sum(lt[1] for a_, dq in lots.items() if a_ not in (C.PAIR, C.TOKEN) for lt in dq if lt[3] and lt[1] > 0) / total_supply * 100},
         },
         "fluxo": {
             "recentes": [trade_out(t) for t in trades[-400:][::-1]],
