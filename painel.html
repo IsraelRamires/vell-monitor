@@ -626,7 +626,7 @@ function rPerfil(){
   table("tb-perfil",[{t:"Faixa de preço",f:f=>`${usd(f.de,5)} a ${usd(f.ate,5)}`,s:f=>f.de},{t:"Volume",n:1,f:f=>usd(f.compra+f.venda,0),s:f=>f.compra+f.venda},{t:"% do período",n:1,f:f=>nf((f.compra+f.venda)/tot*100,1)+"%",s:f=>f.compra+f.venda},{t:"Compras",n:1,f:f=>usd(f.compra,0),s:f=>f.compra},{t:"Vendas",n:1,f:f=>usd(f.venda,0),s:f=>f.venda},{t:"Negócios",n:1,f:f=>nf(f.n),s:f=>f.n},{t:"Em relação ao preço atual",n:1,f:f=>pc(((f.de+f.ate)/2/r.preco-1)*100),s:f=>f.de}],fx,{sort:{i:1,d:-1}});
 }
 const volCols=[{t:"Período",f:r=>dia(r.periodo),s:r=>r.periodo},{t:"Volume",n:1,f:r=>usd(r.volume_usd,0),s:r=>r.volume_usd},{t:"Compras",n:1,f:r=>usd(r.compra_usd,0),s:r=>r.compra_usd},{t:"Vendas",n:1,f:r=>usd(r.venda_usd,0),s:r=>r.venda_usd},{t:"Líquido",n:1,f:r=>sg(r.liquido_usd,x=>nf(x,0)),s:r=>r.liquido_usd},{t:"Negócios",n:1,f:r=>nf(r.n),s:r=>r.n},{t:"Compradores",n:1,f:r=>nf(r.compradores),s:r=>r.compradores},{t:"Vendedores",n:1,f:r=>nf(r.vendedores),s:r=>r.vendedores},{t:"Valor médio",n:1,f:r=>usd(r.ticket_medio,0),s:r=>r.ticket_medio}];
-const LCOR={"ultra otimista":"#00d18f","otimista":"#2ec4a6","neutro":"#9aa0aa","pessimista":"#ff7a59","ultra pessimista":"#ff2d2d"};
+const LCOR={"ultra otimista":"#ffd60a","otimista":"#2ec4a6","neutro":"#9aa0aa","pessimista":"#ff7a59","ultra pessimista":"#ff2d2d"};
 const leiRot=sc=>sc==null?null:sc>=50?"ultra otimista":sc>=15?"otimista":sc>-15?"neutro":sc>-50?"pessimista":"ultra pessimista";
 function ajudaLei(){const e=$("lei-ajuda"),ab=e.style.display==="none";e.style.display=ab?"":"none";$("lei-ajuda-btn").textContent=ab?"Fechar ▴":"Entenda ▾"}
 function rLeitura(){
