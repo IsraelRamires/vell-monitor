@@ -1085,7 +1085,9 @@ function mostrarCarteira(a){
   const tipoOp=e=>e[2]===1?'<span class="up">compra</span>':e[2]===2?'<span class="dn">venda</span>':e[2]===3?'<span style="color:#7cc8cf">depositou no staking</span>':e[2]===4?'<span style="color:#f7b500">recompensa do staking</span>':e[1]>0?'<span class="mut">recebeu</span>':'<span class="mut">enviou</span>';
   // resultado de cada operação: venda = o que recebeu menos o custo; compra e recebimento = quanto esses VELL valem hoje contra o custo
 const resHoje=e=>e[2]===4&&e[1]>0?e[1]*px:e[2]===3&&e[3]>0?-e[1]*px-e[3]:e[1]>0&&e[3]>0&&(e[2]===1||e[2]===0)?e[1]*px-e[3]:null;
-const resOp=e=>{if(e[2]===2)return e.length>6?`${res(e[5])} <span class="mut">(${pc(e[5]/e[6]*100,1)})</span>`:'<span class="mut">sem custo</span>';
+// venda: resultado realizado + (em letra pequena) quanto esses VELL valeriam hoje se não tivesse vendido
+const segurou=e=>{const h=Math.abs(e[1])*px;return e[3]>0?`<div class="mut" style="font-size:11px;line-height:1.2" title="Quanto esses VELL valeriam hoje se não tivesse vendido">se tivesse segurado: ${usd(h,h<100?2:0)} (${(h/e[3]-1)>=0?"+":"−"}${nf(Math.abs(h/e[3]-1)*100,0)}%)</div>`:""};
+const resOp=e=>{if(e[2]===2)return (e.length>6?`${res(e[5])} <span class="mut">(${pc(e[5]/e[6]*100,1)})</span>`:'<span class="mut">sem custo</span>')+segurou(e);
   const r=resHoje(e);if(r==null)return"";if(e[2]===4)return `<span class="mut">ganho hoje</span> ${res(r)}`;
   return `<span class="mut">hoje</span> ${res(r)} <span class="mut">(${pc((px/(e[3]/Math.abs(e[1]))-1)*100,1)})</span>`};
   table("tb-cc",[{t:"Quando",f:e=>dtm(e[0]),s:e=>e[0]},{t:"Tipo",f:tipoOp},{t:"VELL",n:1,f:e=>(e[1]>0?"+":"−")+big(Math.abs(e[1])),s:e=>e[1]},
