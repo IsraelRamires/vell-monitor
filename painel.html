@@ -483,7 +483,7 @@ function sigDesenhar(){
   if(!S.length){el.innerHTML=`<li class="mut">Nenhum destaque no momento.</li>`;return}
   sigOff%=S.length;
   el.innerHTML=S.map((s,i)=>S[(i+sigOff)%S.length]).map((s,k)=>{const i=(k+sigOff)%S.length;
-    return `<li class="${s.tipo}${k===0?" dest":""}" data-i="${i}">${k===0?`<span class="dest-tag">Em destaque</span>`:""}${s.txt}${s.ir?` <button class="ir" onclick="irPara(${i})">confira aqui</button>`:""}</li>`}).join("");
+    return `<li class="${s.tipo}${k===0?" dest":""}" data-i="${i}">${k===0?`<span class="dest-tag">Em destaque</span>`:""}${addrTxt(s.txt)}${s.ir?` <button class="ir" onclick="irPara(${i})">confira aqui</button>`:""}</li>`}).join("");
 }
 function sigGirar(){
   const el=$("sinais"),S=(D&&D.sinais)||[];
@@ -524,7 +524,10 @@ const ICO_CP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 // copia o endereço completo da carteira (para colar em outro filtro ou na consulta)
 function cpAddr(ev,b){ev.stopPropagation();ev.preventDefault();const c=b.dataset.a,ok=()=>{b.innerHTML=ICO_OK;b.classList.add("ok");b.title="Copiado!";setTimeout(()=>{b.innerHTML=ICO_CP;b.classList.remove("ok");b.title="Copiar endereço"},1500)};
   if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(c).then(ok,()=>refCopiaAntiga(c,ok));else refCopiaAntiga(c,ok)}
-const addr=(a,lab)=>!a?"—":`<a href="https://bscscan.com/token/${D.token}?a=${a}" target="_blank" title="${a}">${a.slice(0,6)}…${a.slice(-4)}</a><button class="cpa" title="Copiar endereço" data-a="${a}" onclick="cpAddr(event,this)">${ICO_CP}</button>${lab?`<span class="tag">${lab}</span>`:""}`;
+const cpBtn=a=>`<button class="cpa" title="Copiar endereço" data-a="${a}" onclick="cpAddr(event,this)">${ICO_CP}</button>`;
+// endereço abreviado (0x1234…abcd) num texto pronto, como nos destaques: vira link + botão de copiar quando se acha o endereço completo
+const addrTxt=txt=>txt.replace(/0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}/g,m=>{const p=m.slice(0,6).toLowerCase(),f=m.slice(-4).toLowerCase(),a=((D.fluxo&&D.fluxo.todas)||[]).map(t=>t[6]).find(x=>x&&x.slice(0,6).toLowerCase()===p&&x.slice(-4).toLowerCase()===f);return a?addr(a):m});
+const addr=(a,lab)=>!a?"—":`<a href="https://bscscan.com/token/${D.token}?a=${a}" target="_blank" title="${a}">${a.slice(0,6)}…${a.slice(-4)}</a>${cpBtn(a)}${lab?`<span class="tag">${lab}</span>`:""}`;
 const txl=h=>`<a href="https://bscscan.com/tx/${h}" target="_blank">ver</a>`;
 
 function table(el,cols,rows,opt={}){
@@ -824,8 +827,8 @@ function rLiquidez(){
   table("tb-lp",[{t:"Quem",f:r=>addr(r.end,r.rotulo||(r.tipo==="contrato"?"contrato":""))},{t:"Cotas",n:1,f:r=>nf(r.lp,2)},{t:"% do pool",n:1,f:r=>nf(r.pct,2)+"%"}],L.lp_holders);
   table("tb-liqev",[{t:"Quando",f:r=>dtm(r.ts)},{t:"Tipo",f:r=>r.tipo==="entrada"?'<span class="up">entrada</span>':'<span class="dn">saída</span>'},{t:"Valor",n:1,f:r=>usd(r.usd,0)},{t:"VELL",n:1,f:r=>big(r.tok)},{t:"BNB",n:1,f:r=>nf(r.bnb,3)},{t:"Quem",f:r=>addr(r.quem)},{t:"Transação",f:r=>txl(r.tx)}],L.eventos);
   $("contrato").innerHTML=`<table><tbody>
-   <tr><td>Token</td><td><a href="https://bscscan.com/token/${D.token}" target="_blank">${D.token}</a></td></tr>
-   <tr><td>Par (pool)</td><td><a href="https://bscscan.com/address/${D.par}" target="_blank">${D.par}</a></td></tr>
+   <tr><td>Token</td><td><a href="https://bscscan.com/token/${D.token}" target="_blank">${D.token}</a>${cpBtn(D.token)}</td></tr>
+   <tr><td>Par (pool)</td><td><a href="https://bscscan.com/address/${D.par}" target="_blank">${D.par}</a>${cpBtn(D.par)}</td></tr>
    <tr><td>Dono do contrato</td><td>${L.dono_renunciou?"Renunciado (ninguém controla)":addr(L.dono)} ${L.dono_renunciou?"":`— saldo: ${big(L.dono_saldo)} VELL (${nf(L.dono_saldo/r.supply*100,2)}%)`}</td></tr>
    <tr><td>Criador do contrato</td><td>${addr(L.criador)}</td></tr>
    <tr><td>Fornecimento total</td><td>${nf(r.supply)} VELL · queimado: ${big(r.queimado)}</td></tr>
@@ -920,7 +923,7 @@ async function consultarCarteira(){
 }
 function mostrarCarteira(a){
   const out=$("cc-res"),row=CART&&CART.c&&CART.c[a];
-  if(!row){out.innerHTML=`<div class="card mut">Nenhuma movimentação de VELL encontrada para ${a.slice(0,6)}…${a.slice(-4)}. Pode ser o pool, o contrato, um endereço de queima ou uma carteira que nunca teve VELL.</div>`;return}
+  if(!row){out.innerHTML=`<div class="card mut">Nenhuma movimentação de VELL encontrada para ${a.slice(0,6)}…${a.slice(-4)}${cpBtn(a)}. Pode ser o pool, o contrato, um endereço de queima ou uma carteira que nunca teve VELL.</div>`;return}
   const w={};CART.campos.forEach((k,i)=>w[k]=row[i]);
   const px=D.resumo.preco,valor=w.saldo*px;
   const valorCusto=w.qtd_com_custo*px,aberto=w.custo_saldo>0?valorCusto-w.custo_saldo:null,abertoPct=w.custo_saldo>0?aberto/w.custo_saldo*100:null;
