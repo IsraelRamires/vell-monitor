@@ -810,24 +810,64 @@ function rRp(){
     ["Preço realizado · todos os VELL",usd(todos[n],5),`preço <span class="${dT>=0?"up":"dn"}">${nf(Math.abs(dT),1)}% ${dT>=0?"acima":"abaixo"}</span><br>${big(A.total)} VELL · 100% dos VELL em carteiras`],
     ["Sem os parados desde o lançamento",usd(sem[n],5),`preço <span class="${dS>=0?"up":"dn"}">${nf(Math.abs(dS),1)}% ${dS>=0?"acima":"abaixo"}</span><br>${big(A.qtd)} VELL · ${nf(A.pct,1)}% dos VELL em carteiras`],
     ["VELL parados desde o lançamento",big(A.total-A.qtd)+" VELL",`${nf(100-A.pct,1)}% dos VELL em carteiras · contados a ${usd(PRECO_LANC,2)}`]]);
-  const faixas={id:"rpFaixas",beforeDatasetsDraw(c){const {ctx,chartArea:a,scales:{x}}=c,w=Math.max(2,(a.right-a.left)/Z.length);ctx.save();ctx.fillStyle="rgba(255,77,79,.12)";
-      px.forEach((p,i)=>{if(p<sem[i]){const cx=x.getPixelForValue(i);ctx.fillRect(cx-w/2,a.top,w,a.bottom-a.top)}});ctx.restore()}};
+  rpDesenha("c-rp","c-rp-pct",Z.map(x=>dia(x.dia)),todos,sem,px,"todos os VELL");
+}
+// os 2 gráficos do preço realizado (mercado inteiro ou uma carteira): linhas, faixas vermelhas e a diferença em %
+function rpDesenha(idG,idP,lab,todos,sem,px,quem){
+  const n=lab.length-1,reb=todos.map((t,i)=>t!=null&&sem[i]?(t/sem[i]-1)*100:null);
+  const faixas={id:"rpFaixas",beforeDatasetsDraw(c){const {ctx,chartArea:a,scales:{x}}=c,w=Math.max(2,(a.right-a.left)/lab.length);ctx.save();ctx.fillStyle="rgba(255,77,79,.12)";
+      px.forEach((p,i)=>{if(p!=null&&sem[i]!=null&&p<sem[i]){const cx=x.getPixelForValue(i);ctx.fillRect(cx-w/2,a.top,w,a.bottom-a.top)}});ctx.restore()}};
   const rotulos={id:"rpRotulos",afterDatasetsDraw(c){const {ctx}=c;ctx.save();ctx.font="bold 13px system-ui,sans-serif";ctx.textBaseline="middle";
-      const ps=c.data.datasets.map((d,k)=>{const m=c.getDatasetMeta(k).data[n];return {y:m.y,x:m.x,cor:d.borderColor,t:(k===2?"≈":"")+usd(d.data[n],5)}}).sort((a,b)=>a.y-b.y);
+      const ps=c.data.datasets.map((d,k)=>{const m=c.getDatasetMeta(k).data[n];return d.data[n]==null||!m?null:{y:m.y,x:m.x,cor:d.borderColor,t:(k===2?"≈":"")+usd(d.data[n],5)}}).filter(Boolean).sort((a,b)=>a.y-b.y);
       for(let i=1;i<ps.length;i++)if(ps[i].y-ps[i-1].y<16)ps[i].y=ps[i-1].y+16;
       ps.forEach(p=>{ctx.fillStyle=p.cor;ctx.beginPath();ctx.arc(p.x,p.y,3,0,7);ctx.fill();ctx.fillText(p.t,p.x+8,p.y)});ctx.restore()}};
-  const lab=Z.map(x=>dia(x.dia)),eixo={x:{grid:{display:false},border:{display:false},ticks:{color:"#6b7280",maxTicksLimit:8}}};
-  chart("c-rp",{type:"line",data:{labels:lab,datasets:[
-    line("Preço realizado · todos os VELL",todos,"#f0a050"),
+  const eixo={x:{grid:{display:false},border:{display:false},ticks:{color:"#6b7280",maxTicksLimit:8}}};
+  chart(idG,{type:"line",data:{labels:lab,datasets:[
+    line("Preço realizado · "+quem,todos,"#f0a050"),
     line("Preço realizado sem os parados desde o lançamento",sem,"#7cc8cf",{fill:"-1",backgroundColor:"rgba(124,200,207,.16)"}),
     line("Preço do VELL",px,"#e8eaee",{borderWidth:1.5,tension:0})]},
     plugins:[faixas,rotulos],
     options:{layout:{padding:{right:92}},plugins:{legend:{labels:{color:"#c8ccd4",boxWidth:18,boxHeight:2,font:{size:11}}},tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${usd(c.parsed.y,6)}`}}},
       scales:Object.assign({y:{grid:{color:"#1c2027"},border:{display:false},ticks:{color:"#6b7280",callback:v=>nf(v,4)}}},eixo)}});
-  chart("c-rp-pct",{type:"line",data:{labels:lab,datasets:[line("Diferença",reb,"#f0a050",{fill:true,backgroundColor:"rgba(240,160,80,.14)"})]},
-    plugins:[{id:"rpPct",afterDatasetsDraw(c){const m=c.getDatasetMeta(0).data[n],{ctx}=c;ctx.save();ctx.font="bold 13px system-ui,sans-serif";ctx.textBaseline="middle";ctx.fillStyle="#f0a050";ctx.beginPath();ctx.arc(m.x,m.y,3,0,7);ctx.fill();ctx.fillText((reb[n]>0?"+":"")+nf(reb[n],1)+"%",m.x+8,m.y);ctx.restore()}}],
+  chart(idP,{type:"line",data:{labels:lab,datasets:[line("Diferença",reb,"#f0a050",{fill:true,backgroundColor:"rgba(240,160,80,.14)"})]},
+    plugins:[{id:"rpPct",afterDatasetsDraw(c){const m=c.getDatasetMeta(0).data[n],{ctx}=c;if(reb[n]==null||!m)return;ctx.save();ctx.font="bold 13px system-ui,sans-serif";ctx.textBaseline="middle";ctx.fillStyle="#f0a050";ctx.beginPath();ctx.arc(m.x,m.y,3,0,7);ctx.fill();ctx.fillText((reb[n]>0?"+":"")+nf(reb[n],1)+"%",m.x+8,m.y);ctx.restore()}}],
     options:{layout:{padding:{right:60}},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`com os parados, o preço realizado fica ${nf(Math.abs(c.parsed.y),1)}% ${c.parsed.y>=0?"acima":"abaixo"}`}}},
       scales:Object.assign({y:{grid:{color:"#1c2027"},border:{display:false},ticks:{color:"#6b7280",callback:v=>nf(v,0)+"%"}}},eixo)}});
+}
+// Preço realizado de UMA carteira, dia a dia, refeito a partir do histórico dela (lotes, os mais antigos saem primeiro).
+// Cada entrada vale o que a aba registra: compra = preço pago; transferência = custo herdado (US$ 0,01 até o lançamento).
+function cartRp(a,ev){
+  const box=$("cc-rp");if(!box)return;
+  const HH=D.horas||[],corte=D.corte_ref_ts||D.lancamento||0;
+  if(!ev.length||!HH.length){box.innerHTML='<div class="card mut">Sem histórico suficiente para este indicador.</div>';return}
+  const E=ev.slice().sort((x,y)=>x[0]-y[0]),lots=[];let j=0;
+  const diaDe=ts=>{const d=new Date((ts+dtz())*1000),q=k=>String(k).padStart(2,"0");return `${d.getUTCFullYear()}-${q(d.getUTCMonth()+1)}-${q(d.getUTCDate())}`};
+  // fechamento de cada dia (última hora do dia) a partir do primeiro dia em que a carteira teve VELL
+  const fins=[];HH.forEach((h,i)=>{if(i===HH.length-1||diaDe(HH[i+1][0])!==diaDe(h[0]))fins.push(h)});
+  const lab=[],todos=[],sem=[],px=[],q1=[],q2=[];
+  for(const h of fins){
+    const fim=h[0]+3599;
+    while(j<E.length&&E[j][0]<=fim){const e=E[j++],q=e[1];
+      if(q>0)lots.push([e[0],q,q?e[3]/q:0]);
+      else{let f=-q;while(f>1e-9&&lots.length){const l=lots[0],u=Math.min(f,l[1]);l[1]-=u;f-=u;if(l[1]<=1e-9)lots.shift()}}}
+    let qt=0,ct=0,qs=0,cs=0;for(const l of lots){qt+=l[1];ct+=l[1]*l[2];if(l[0]>corte){qs+=l[1];cs+=l[1]*l[2]}}
+    if(!qt&&!lab.length)continue;
+    lab.push(dia(diaDe(h[0])));px.push(h[1]);todos.push(qt>1e-6?ct/qt:null);sem.push(qs>1e-6?cs/qs:null);q1.push(qt);q2.push(qs);
+  }
+  if(!lab.length){box.innerHTML='<div class="card mut">A carteira não teve VELL depois do início das negociações.</div>';return}
+  const n=lab.length-1,P=px[n],dT=todos[n]?(P/todos[n]-1)*100:null,dS=sem[n]?(P/sem[n]-1)*100:null;
+  const rel=d=>d==null?"":`preço <span class="${d>=0?"up":"dn"}">${nf(Math.abs(d),1)}% ${d>=0?"acima":"abaixo"}</span><br>`;
+  box.innerHTML=`<div class="grid" id="cc-rp-kpis"></div>
+    <div class="card" style="background:#0b0d11"><div class="chart" style="height:380px"><canvas id="c-cc-rp"></canvas></div>
+    <div class="mut" style="font-size:12px;margin-top:6px"><span style="display:inline-block;width:10px;height:10px;background:rgba(255,77,79,.28);vertical-align:middle;margin-right:5px"></span>VELL abaixo do preço realizado da carteira sem os parados desde o lançamento</div></div>
+    <h2 style="font-size:15px">Quanto os VELL parados desde o lançamento mudam o preço realizado da carteira</h2>
+    <div class="card" style="background:#0b0d11"><div class="chart sm"><canvas id="c-cc-rp-pct"></canvas></div></div>`;
+  kpis("cc-rp-kpis",[
+    ["Preço do VELL",usd(P,5),`fechamento de ${lab[n]}`],
+    ["Preço realizado · todos os VELL da carteira",todos[n]==null?"—":usd(todos[n],5),todos[n]==null?"a carteira não tem VELL hoje":`${rel(dT)}${big(q1[n])} VELL · 100% do saldo`],
+    ["Sem os parados desde o lançamento",sem[n]==null?"—":usd(sem[n],5),sem[n]==null?"todo o saldo está parado desde antes do lançamento":`${rel(dS)}${big(q2[n])} VELL · ${nf(q1[n]?q2[n]/q1[n]*100:0,1)}% do saldo`],
+    ["VELL parados desde o lançamento",big(q1[n]-q2[n])+" VELL",`${nf(q1[n]?(q1[n]-q2[n])/q1[n]*100:0,1)}% do saldo · contados a ${usd(D.preco_ref_transf||PRECO_LANC,2)}`]]);
+  rpDesenha("c-cc-rp","c-cc-rp-pct",lab,todos,sem,px,"todos os VELL da carteira");
 }
 function rFluxo(){
   const F=D.fluxo,cut=D.gerado_em-RNG[fluxoPer]*3600;
@@ -1031,8 +1071,10 @@ function mostrarCarteira(a){
     ["Resultado somado das vendas",VS.length?res(sm(VS)):"—",VS.length?`${pc(sm(VS)/VS.reduce((s,e)=>s+e[6],0)*100,1)} sobre o custo do que vendeu${vSem?` · ${vSem} venda(s) de VELL sem custo fora da conta`:""}`:(vN?"só vendeu VELL sem custo conhecido":"nenhuma venda no período")]
   ].map(k=>`<div class="kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join("")}</div>`;
   // ---- todas as operações da carteira no período (compras, vendas e transferências)
+  h+=`<h2 style="font-size:15px">Preço realizado da carteira</h2><p class="exp">O mesmo indicador do fim da aba Leitura do mercado, só com os VELL desta carteira: o custo médio do saldo, dia a dia, com e sem os VELL parados desde antes do lançamento. Compra conta pelo preço pago; transferência, pelo custo herdado de quem enviou (US$ 0,01 até o lançamento). Mostra todo o histórico da carteira, independente do período escolhido acima.</p><div id="cc-rp"></div>`;
   h+=`<h2 style="font-size:15px">Todas as operações ${nomeP}</h2><div class="seg" id="cc-tipo"></div><div class="card scroll" id="tb-cc"></div>`;
   out.innerHTML=h;
+  cartRp(a,ev);
   seg($("cc-tipo"),[["todas","Todas"],["compras","Só compras"],["vendas","Só vendas"],["transf","Só transferências"]],ccTipo,v=>{ccTipo=v;mostrarCarteira(a)},"Mostrar");
   const ops=E.filter(e=>ccTipo==="todas"||(ccTipo==="compras"?e[2]===1:ccTipo==="vendas"?e[2]===2:e[2]===0)).slice().reverse();
   const tipoOp=e=>e[2]===1?'<span class="up">compra</span>':e[2]===2?'<span class="dn">venda</span>':e[1]>0?'<span class="mut">recebeu</span>':'<span class="mut">enviou</span>';

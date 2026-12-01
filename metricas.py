@@ -1355,7 +1355,7 @@ def build():
                 "saldo": max(bal.get(a, 0.0), 0.0), "taxa": t["tax"]}
 
     out = {
-        "gerado_em": now, "preco_ref_transf": REF, "ultima_coleta": int(meta.get("last_update") or 0), "ultimo_bloco": int(meta.get("last_block") or 0),
+        "gerado_em": now, "preco_ref_transf": REF, "corte_ref_ts": CORTE, "ultima_coleta": int(meta.get("last_update") or 0), "ultimo_bloco": int(meta.get("last_block") or 0),
         "simbolo": C.SYMBOL, "grande_tok": C.BIG_TRADE_TOK, "token": C.TOKEN, "par": C.PAIR, "tz": C.TZ_OFFSET_HOURS, "dia_tz": DTZ // 3600, "lancamento": launch,
         "resumo": {
             "preco": price, "preco_bnb": price_bnb, "bnb_usd": bnb_now,
