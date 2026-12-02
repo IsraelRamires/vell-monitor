@@ -99,3 +99,9 @@ com um disco permanente montado em `/data`.
   não vê quem mandou BNB para quem.
 - Lucro e preço de custo são estimativas pelo método do custo médio. Tokens recebidos por
   transferência entram com custo zero.
+
+## Direitos autorais
+
+Copyright (c) 2026 Israel Ramires. Todos os direitos reservados.
+O código está público apenas para consulta. Não é permitido copiar, modificar ou
+reutilizar este projeto sem autorização por escrito. Veja o arquivo `LICENSE`.
