@@ -275,6 +275,24 @@ header #status{margin-left:0}
     <div class="mut" style="font-size:12px;margin-top:6px"><span style="display:inline-block;width:10px;height:10px;background:rgba(255,77,79,.28);vertical-align:middle;margin-right:5px"></span>VELL abaixo do preço realizado sem os parados desde o lançamento</div></div>
   <h2>Quanto os VELL parados desde o lançamento mudam o preço realizado</h2>
   <div class="card" style="background:#0b0d11"><div class="chart sm"><canvas id="c-rp-pct"></canvas></div></div>
+  <h2 style="display:flex;justify-content:space-between;align-items:center">Lucro ou prejuízo não realizado (NUPL)
+    <button class="btn" id="nupl-ajuda-btn" onclick="ajudaNupl()" style="font-size:12px">Entenda ▾</button></h2>
+  <div class="card mut" id="nupl-ajuda" style="display:none;font-size:13px;line-height:1.55">
+    <p>O NUPL mostra quanto, na média, todos os donos de VELL estão ganhando ou perdendo no papel, em proporção ao valor de mercado. A conta é: (valor de mercado − valor pago) ÷ valor de mercado, o mesmo que 1 − preço realizado ÷ preço.</p>
+    <h4>Como ler</h4>
+    <ul>
+      <li><b>Linha de cima (branca):</b> o preço do VELL.</li>
+      <li><b>Linha de baixo (colorida):</b> o NUPL, que muda de cor conforme a fase. A linha horizontal é o zero: acima dele, o mercado está no lucro médio; abaixo, no prejuízo médio.</li>
+      <li><b>Fases:</b> <span style="color:#ff4d4f">capitulação</span> (abaixo de 0), <span style="color:#f2d14b">esperança/medo</span> (0 a 25%), <span style="color:#f0a050">otimismo</span> (25% a 50%), <span style="color:#4ccf8f">crença/negação</span> (50% a 75%) e <span style="color:#4c8dff">euforia/ganância</span> (acima de 75%).</li>
+      <li><b>Linha fina cinza:</b> o mesmo NUPL só com os VELL que se moveram depois do lançamento (sem os parados contados a US$ 0,01).</li>
+    </ul>
+    <h4>Limites</h4>
+    <ul><li>Usa o mesmo preço realizado do gráfico acima: custo herdado nas transferências, staking contado para quem depositou, pool, cofres, queima e carteiras do projeto de fora.</li>
+    <li>Abaixo de −100% o preço está em menos da metade do custo médio. O NUPL não tem piso, mas tem teto em 100%.</li></ul>
+  </div>
+  <div class="grid" id="nupl-kpis"></div>
+  <div class="card" style="background:#0b0d11"><div class="chart" style="height:520px"><canvas id="c-nupl"></canvas></div>
+    <div class="mut" style="font-size:12px;margin-top:6px">Fases: <span style="color:#ff4d4f">■ capitulação</span> · <span style="color:#f2d14b">■ esperança/medo</span> · <span style="color:#f0a050">■ otimismo</span> · <span style="color:#4ccf8f">■ crença/negação</span> · <span style="color:#4c8dff">■ euforia/ganância</span></div></div>
 </section>
 
 <section id="t-volume">
@@ -814,6 +832,40 @@ function rRp(){
     ["Sem os parados desde o lançamento",usd(sem[n],5),`preço <span class="${dS>=0?"up":"dn"}">${nf(Math.abs(dS),1)}% ${dS>=0?"acima":"abaixo"}</span><br>${big(A.qtd)} VELL · ${nf(A.pct,1)}% dos VELL em carteiras`],
     ["VELL parados desde o lançamento",big(A.total-A.qtd)+" VELL",`${nf(100-A.pct,1)}% dos VELL em carteiras · contados a ${usd(PRECO_LANC,2)}`]]);
   rpDesenha("c-rp","c-rp-pct",Z.map(x=>dia(x.dia)),todos,sem,px,"todos os VELL");
+  rNupl(Z,A,todos,sem,px);
+}
+// NUPL = 1 − preço realizado ÷ preço (lucro/prejuízo não realizado do mercado inteiro, em % do valor de mercado)
+function ajudaNupl(){const e=$("nupl-ajuda"),ab=e.style.display==="none";e.style.display=ab?"":"none";$("nupl-ajuda-btn").textContent=ab?"Fechar ▴":"Entenda ▾"}
+const NUPL_FASES=[[-Infinity,"Capitulação","#ff4d4f"],[0,"Esperança/medo","#f2d14b"],[.25,"Otimismo","#f0a050"],[.5,"Crença/negação","#4ccf8f"],[.75,"Euforia/ganância","#4c8dff"]];
+const nuplFase=v=>{let f=NUPL_FASES[0];for(const x of NUPL_FASES)if(v>=x[0])f=x;return f};
+function rNupl(Z,A,todos,sem,px){
+  const lab=Z.map(x=>dia(x.dia)),n=lab.length-1;
+  const nu=px.map((p,i)=>p&&todos[i]!=null?1-todos[i]/p:null),ns=px.map((p,i)=>p&&sem[i]!=null?1-sem[i]/p:null);
+  const f=nuplFase(nu[n]),pctTxt=v=>(v>0?"+":"")+nf(v*100,1)+"%";
+  const usdAbs=(v)=>(v<0?"−":"")+"US$ "+nf(Math.abs(v),0);
+  const papelT=(px[n]-todos[n])*A.total,papelS=(px[n]-sem[n])*A.qtd;
+  const dias=nu.filter(v=>v!=null&&v<0).length,min=Math.min(...nu.filter(v=>v!=null)),iMin=nu.indexOf(min);
+  kpis("nupl-kpis",[
+    ["NUPL · todos os VELL",`<span style="color:${f[2]}">${pctTxt(nu[n])}</span>`,`fase: <b style="color:${f[2]}">${f[1]}</b><br>${usdAbs(papelT)} no papel, somando todas as carteiras`],
+    ["NUPL · sem os parados",`<span style="color:${nuplFase(ns[n])[2]}">${pctTxt(ns[n])}</span>`,`fase: <b style="color:${nuplFase(ns[n])[2]}">${nuplFase(ns[n])[1]}</b><br>${usdAbs(papelS)} no papel, só quem se moveu depois do lançamento`],
+    ["Dias em capitulação",`${dias} de ${nu.filter(v=>v!=null).length}`,`dias em que o NUPL fechou abaixo de zero`],
+    ["Pior NUPL",pctTxt(min),`em ${lab[iMin]}`]]);
+  const cor=v=>nuplFase(v)[2];
+  const zero={id:"nuplZero",afterDatasetsDraw(c){const {ctx,chartArea:a,scales:{yN}}=c,y=yN.getPixelForValue(0);if(y<yN.top||y>yN.bottom)return;
+      ctx.save();ctx.strokeStyle="#9aa0aa";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(a.left,y);ctx.lineTo(a.right,y);ctx.stroke();ctx.restore()}};
+  const fim={id:"nuplFim",afterDatasetsDraw(c){const {ctx}=c;ctx.save();ctx.font="bold 13px system-ui,sans-serif";ctx.textBaseline="middle";
+      [[0,usd(px[n],5),"#e8eaee"],[1,pctTxt(nu[n]),cor(nu[n])]].forEach(([k,t,co])=>{const m=c.getDatasetMeta(k).data[n];if(!m)return;ctx.fillStyle=co;ctx.beginPath();ctx.arc(m.x,m.y,3,0,7);ctx.fill();ctx.fillText(t,m.x+8,m.y)});ctx.restore()}};
+  chart("c-nupl",{type:"line",data:{labels:lab,datasets:[
+    line("Preço do VELL",px,"#e8eaee",{borderWidth:1.3,tension:0,yAxisID:"yP"}),
+    line("NUPL · todos os VELL",nu,"#f0a050",{borderWidth:1.8,tension:0,yAxisID:"yN",segment:{borderColor:s=>cor(s.p1.parsed.y)}}),
+    line("NUPL · sem os parados",ns,"#6b7280",{borderWidth:1,tension:0,yAxisID:"yN",borderDash:[3,3]})]},
+    plugins:[zero,fim],
+    options:{layout:{padding:{right:100}},interaction:{mode:"index",intersect:false},
+      plugins:{legend:{labels:{color:"#c8ccd4",boxWidth:18,boxHeight:2,font:{size:11}}},
+        tooltip:{callbacks:{label:c=>c.datasetIndex===0?`Preço: ${usd(c.parsed.y,6)}`:`${c.dataset.label}: ${pctTxt(c.parsed.y)} (${nuplFase(c.parsed.y)[1].toLowerCase()})`}}},
+      scales:{x:{grid:{display:false},border:{display:false},ticks:{color:"#6b7280",maxTicksLimit:8}},y:{display:false},
+        yN:{stack:"nupl",stackWeight:1,offset:true,suggestedMax:.1,grid:{color:"#1c2027"},border:{display:false},ticks:{color:"#6b7280",callback:v=>nf(v*100,0)+"%"},title:{display:true,text:"NUPL",color:"#6b7280"}},
+        yP:{stack:"nupl",stackWeight:1,offset:true,grid:{color:"#1c2027"},border:{display:false},ticks:{color:"#6b7280",callback:v=>nf(v,4)},title:{display:true,text:"preço (US$)",color:"#6b7280"}}}}});
 }
 // os 2 gráficos do preço realizado (mercado inteiro ou uma carteira): linhas, faixas vermelhas e a diferença em %
 function rpDesenha(idG,idP,lab,todos,sem,px,quem){
