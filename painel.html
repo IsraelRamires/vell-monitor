@@ -348,6 +348,8 @@ header #status{margin-left:0}
   <div class="seg" id="fluxo-per"></div>
   <div class="grid" id="fluxo-kpis"></div>
   <div class="seg" id="fluxo-seg"></div>
+  <div class="card"><div class="chart"><canvas id="c-fluxo"></canvas></div>
+    <div class="mut" style="font-size:12px;margin-top:6px" id="fluxo-cnota"></div></div>
   <p class="exp" id="fluxo-nota"></p>
   <div class="card scroll" id="tb-trades" style="max-height:640px"></div>
   <h2>Maiores negociações do período</h2>
@@ -890,10 +892,30 @@ function rFluxo(){
   const USDF={g100:100,g1000:1000,g5000:5000};
   const fil=T.filter(t=>fluxoF==="todas"||(fluxoF==="grandes"?t[2]>=GTOK():USDF[fluxoF]?t[4]>=USDF[fluxoF]:(t[1]?"compra":"venda")===fluxoF)),MAX=500;
   $("fluxo-nota").textContent=fil.length>MAX?`Mostrando as ${MAX} negociações mais recentes de ${nf(fil.length)} no período. Os totais acima contam todas.`:`${nf(fil.length)} negociações no período.`;
+  fluxoGraf(fil,cut);
   table("tb-trades",tc,fil.slice(-MAX).reverse().map(obj));
   table("tb-grandes",tc,T.slice().sort((a,b)=>b[4]-a[4]).slice(0,60).map(obj));
   const t=F.taxa_serie;
   chart("c-taxa",{type:"line",data:{labels:t.map(x=>dia(x.dia)),datasets:[line("Taxa na compra (%)",t.map(x=>x.compra==null?null:x.compra*100),"#2ec4a6"),line("Taxa na venda (%)",t.map(x=>x.venda==null?null:x.venda*100),"#ff4d4f")]}});
+}
+// Compras x vendas em US$ por hora (24h e 7 dias) ou por dia, com as negociações já filtradas
+function fluxoGraf(fil,cut){
+  const hora=["24h","7d"].includes(fluxoPer),tam=hora?3600:86400,off=0;   // dia fecha às 00:00 UTC (21h de Brasília), como no resto do painel
+  const ini=Math.max(cut,(fil[0]||[D.gerado_em])[0]),b0=Math.floor((ini+off)/tam),b1=Math.floor((D.gerado_em+off)/tam);
+  const nB=Math.max(1,b1-b0+1),C=new Array(nB).fill(0),V=new Array(nB).fill(0);
+  for(const t of fil){const k=Math.floor((t[0]+off)/tam)-b0;if(k<0||k>=nB)continue;if(t[1])C[k]+=t[4];else V[k]+=t[4]}
+  let ac=0;const S=C.map((c,i)=>ac+=c-V[i]);
+  const lab=C.map((_,i)=>{const ts=(b0+i)*tam-off;return hora?dtm(ts):dia(new Date(ts*1000).toISOString().slice(0,10))});
+  const mostraC=fluxoF!=="venda",mostraV=fluxoF!=="compra",ds=[];
+  if(mostraC)ds.push({type:"bar",label:"Compras (US$)",data:C,backgroundColor:"rgba(46,196,166,.75)",stack:"f",yAxisID:"y",order:2});
+  if(mostraV)ds.push({type:"bar",label:"Vendas (US$)",data:V.map(v=>-v),backgroundColor:"rgba(255,77,79,.75)",stack:"f",yAxisID:"y",order:2});
+  if(mostraC&&mostraV)ds.push(line("Saldo acumulado (compras − vendas)",S,"#ffd60a",{type:"line",yAxisID:"y2",borderWidth:1.8,tension:0,order:1}));
+  $("fluxo-cnota").textContent=`Cada barra é ${hora?"uma hora":"um dia"}: compras para cima, vendas para baixo, em dólar.`+(mostraC&&mostraV?" A linha amarela soma compras menos vendas desde o início do período (escala da direita).":"");
+  chart("c-fluxo",{type:"bar",data:{labels:lab,datasets:ds},
+    options:{plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label.replace(" (US$)","")}: ${c.parsed.y<0&&c.dataset.type==="bar"?"":c.parsed.y<0?"−":""}US$ ${nf(Math.abs(c.parsed.y),0)}`}}},
+      scales:{x:{stacked:true,grid:{display:false},ticks:{color:"#9aa0aa",maxTicksLimit:10}},
+        y:{stacked:true,ticks:{color:"#9aa0aa",callback:v=>(v<0?"−":"")+"US$ "+nf(Math.abs(v),0)}},
+        y2:{display:mostraC&&mostraV,position:"right",grid:{display:false},ticks:{color:"#ffd60a",callback:v=>(v<0?"−":"")+"US$ "+nf(Math.abs(v),0)}}}}});
 }
 function rLiqBnb(){
   // BNB guardado no pool a cada hora = metade da liquidez em dólar / preço do BNB
