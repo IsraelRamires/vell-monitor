@@ -332,7 +332,8 @@ def build():
             elif bw1 <= 0 < bw0:
                 holders_n -= 1
                 hio.append((ts, -1))
-        # o custo acompanha o VELL: quem envia "entrega" os seus lotes (com o custo de cada um) e quem recebe herda esse custo.
+        # com HERDAR_CUSTO o custo acompanha o VELL: quem envia "entrega" os seus lotes e quem recebe herda esse custo;
+        # sem ele (regra atual), quem recebe depois do lançamento paga o preço da hora.
         # Por isso as saídas são processadas antes das entradas da mesma transação.
         saidas_tx = defaultdict(deque)     # remetente -> pedaços enviados [quantidade, custo, quando o lote entrou, tipo do lote]
         # staking: depósitos (quem depositou -> VELL) e recompensas (quem recebeu -> VELL) nesta transação.
@@ -357,6 +358,8 @@ def build():
             if REF and ts <= CORTE:        # até o início das negociações: pré-venda ou migração
                 return REF, [rem_, "pre", ts, ts, 1.0, None]
             fb_ = cur_px or REF            # sem histórico de quem enviou: preço de mercado da hora
+            if not getattr(C, "HERDAR_CUSTO", True):     # regra atual: recebido depois do lançamento = preço da hora
+                return fb_, [rem_, "mer", ts, ts, 0.0, round(cur_px, 8) if cur_px else None]
             q_ = c_ = 0.0
             por_ = defaultdict(float); t0_ = t1_ = None
             for f_, t_, v_, _ in e["tr"]:
@@ -436,7 +439,7 @@ def build():
                 if ev_[2] == 0:
                     ev_ += orig_in                    # recebido: de quem veio e de onde vem o custo
             if custo_in is not None:
-                ev_[3] = round(d * custo_in, 4)       # recebido: vale o custo herdado
+                ev_[3] = round(d * custo_in, 4)       # recebido: vale o custo calculado acima
             if a not in dist_hubs:
                 if d > 0:
                     custo_ = trade["usd"] / d if comprou_ else custo_in

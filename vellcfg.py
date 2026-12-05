@@ -15,11 +15,12 @@ LAUNCH_TS = 1791331200              # 07/10/2026 00:00 UTC — início das negoc
 # Custo de VELL recebido por transferência:
 # - até CORTE_REF_TS (primeira negociação no pool, 07/10/2026 20:29:39 de Brasília) = PRECO_REF_TRANSF,
 #   o preço de lançamento (veio da pré-venda ou da migração do token antigo);
-# - depois disso o custo acompanha o VELL: quem recebe herda o custo dos lotes de quem enviou
-#   (sem histórico de quem enviou, vale o preço de mercado da hora).
+# - depois disso vale o preço de mercado da hora em que chegou (HERDAR_CUSTO = False, escolha do usuário em 05/12/2026).
+#   HERDAR_CUSTO = True: quem recebe herda o custo dos lotes de quem enviou.
 # PRECO_REF_TRANSF = None: recebimentos sempre pelo preço de mercado da hora.
 PRECO_REF_TRANSF = 0.01
 CORTE_REF_TS = 1791415779
+HERDAR_CUSTO = False
 
 # --- Fontes de dados ---------------------------------------------------------
 # Servidores públicos da BSC. O primeiro tem o histórico completo (arquivo);
