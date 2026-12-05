@@ -1164,8 +1164,15 @@ const segurou=e=>{const h=Math.abs(e[1])*px;return e[3]>0?`<div class="mut" styl
 const resOp=e=>{if(e[2]===2)return (e.length>6?`${res(e[5])} <span class="mut">(${pc(e[5]/e[6]*100,1)})</span>`:'<span class="mut">sem custo</span>')+segurou(e);
   const r=resHoje(e);if(r==null)return"";if(e[2]===4)return `<span class="mut">ganho hoje</span> ${res(r)}`;
   return `<span class="mut">hoje</span> ${res(r)} <span class="mut">(${pc((px/(e[3]/Math.abs(e[1]))-1)*100,1)})</span>`};
-  table("tb-cc",[{t:"Quando",f:e=>dtm(e[0]),s:e=>e[0]},{t:"Tipo",f:tipoOp},{t:"VELL",n:1,f:e=>(e[1]>0?"+":"−")+big(Math.abs(e[1])),s:e=>e[1]},
-    {t:"Valor",n:1,f:e=>usd(e[3],e[3]<100?2:0),s:e=>e[3]},{t:"Preço",n:1,f:e=>e[1]?usd(e[3]/Math.abs(e[1]),6):"—",s:e=>e[1]?e[3]/Math.abs(e[1]):0},
+  // recebido por transferência: de quem veio e de onde vem o custo (e[5..10] = remetente, origem, lote mais antigo/novo, parte herdada, preço da hora)
+  const ORIG={pre:"VELL da pré-venda ou migração, a US$ 0,01",com:"compra",rec:"VELL que essa carteira também recebeu",stk:"recompensa do staking",mer:"sem histórico de quem enviou: preço da hora"};
+  const dd=ts=>{const d=new Date((ts+dtz())*1000),q=k=>String(k).padStart(2,"0");return `${q(d.getUTCDate())}/${q(d.getUTCMonth()+1)}`};
+  const origem=e=>{if(e[2]!==0||e[1]<=0||e.length<11)return"";const [rem,o,t0,t1,fr,ph]=e.slice(5);
+    let s;if(o==="mer"||!rem)s=ORIG.mer;else if(o==="pre"&&e[0]<=(D.corte_ref_ts||0))s="antes do lançamento: preço de lançamento";
+    else{const per=dd(t0)===dd(t1)?dd(t0):`${dd(t0)} a ${dd(t1)}`;s=`custo herdado de <a href="https://bscscan.com/token/${D.token}?a=${rem}" target="_blank" title="${rem}">${rem.slice(0,6)}…${rem.slice(-4)}</a> · ${o==="pre"?ORIG.pre:o==="com"?"compra dela de "+per:ORIG[o]+" ("+per+")"}${fr<.995?` · ${nf((1-fr)*100,0)}% pelo preço da hora`:""}`}
+    return `<div class="mut" style="font-size:11px;line-height:1.25">${s}${ph?`<br>preço do VELL na hora: ${usd(ph,6)}`:""}</div>`};
+  table("tb-cc",[{t:"Quando",f:e=>dtm(e[0]),s:e=>e[0]},{t:"Tipo",f:e=>tipoOp(e)+origem(e)},{t:"VELL",n:1,f:e=>(e[1]>0?"+":"−")+big(Math.abs(e[1])),s:e=>e[1]},
+    {t:"Valor",n:1,f:e=>usd(e[3],e[3]<100?2:0),s:e=>e[3]},{t:"Preço",n:1,f:e=>e[1]?usd(e[3]/Math.abs(e[1]),6)+(e[2]===0&&e[1]>0&&e.length>=11?'<div class="mut" style="font-size:11px">custo</div>':""):"—",s:e=>e[1]?e[3]/Math.abs(e[1]):0},
     {t:"Resultado",n:1,f:resOp,s:e=>e[2]===2&&e.length>6?e[5]:resHoje(e)!=null?resHoje(e):-1e18},{t:"Transação",f:e=>e[4]?txl(e[4]):"—"}],ops);
 }
 let ccTipo="todas";

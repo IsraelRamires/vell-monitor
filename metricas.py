@@ -334,7 +334,7 @@ def build():
                 hio.append((ts, -1))
         # o custo acompanha o VELL: quem envia "entrega" os seus lotes (com o custo de cada um) e quem recebe herda esse custo.
         # Por isso as saídas são processadas antes das entradas da mesma transação.
-        saidas_tx = defaultdict(deque)     # remetente -> pedaços enviados [quantidade, custo]
+        saidas_tx = defaultdict(deque)     # remetente -> pedaços enviados [quantidade, custo, quando o lote entrou, tipo do lote]
         # staking: depósitos (quem depositou -> VELL) e recompensas (quem recebeu -> VELL) nesta transação.
         # Taxas repartidas em 4 partes iguais (uma delas vai para a queima) não são depósito.
         dep_tx, rew_tx = defaultdict(float), defaultdict(float)
@@ -345,11 +345,20 @@ def build():
                 rew_tx[t_] += v_
 
         def custo_recebido(a_, d_):
-            """Preço de custo (US$ por VELL) de um recebimento por transferência."""
+            """Preço de custo (US$ por VELL) de um recebimento por transferência e de onde ele veio:
+            (custo, [remetente, origem, lote mais antigo, lote mais novo, parte herdada 0-1, preço da hora]).
+            origem: pre = pré-venda/migração (preço de lançamento), com = compra de quem enviou,
+            rec = VELL que quem enviou também recebeu, stk = recompensa do staking, mer = preço da hora."""
+            env_ = defaultdict(float)
+            for f_, t_, v_, _ in e["tr"]:
+                if t_ == a_ and f_ != a_:
+                    env_[f_] += v_
+            rem_ = max(env_, key=env_.get) if env_ else ""
             if REF and ts <= CORTE:        # até o início das negociações: pré-venda ou migração
-                return REF
+                return REF, [rem_, "pre", ts, ts, 1.0, None]
             fb_ = cur_px or REF            # sem histórico de quem enviou: preço de mercado da hora
             q_ = c_ = 0.0
+            por_ = defaultdict(float); t0_ = t1_ = None
             for f_, t_, v_, _ in e["tr"]:
                 if t_ != a_ or f_ == a_ or not saidas_tx.get(f_):
                     continue
@@ -358,13 +367,18 @@ def build():
                     p_ = pz_[0]
                     usa_ = min(falta_, p_[0])
                     q_ += usa_; c_ += usa_ * (p_[1] if p_[1] is not None else (fb_ or 0))
+                    k_ = "pre" if p_[2] <= CORTE and p_[3] == 1 else {0: "com", 2: "stk"}.get(p_[3], "rec")
+                    por_[k_] += usa_
+                    t0_ = p_[2] if t0_ is None else min(t0_, p_[2]); t1_ = p_[2] if t1_ is None else max(t1_, p_[2])
                     p_[0] -= usa_; falta_ -= usa_
                     if p_[0] <= 1e-12:
                         pz_.popleft()
             if q_ < d_:
                 c_ += (d_ - q_) * (fb_ or 0)
+                por_["mer"] += d_ - q_
             c_ /= max(d_, q_)
-            return c_ or None
+            orig_ = max(por_, key=por_.get) if por_ else "mer"
+            return (c_ or None), [rem_, orig_, t0_ or ts, t1_ or ts, round(min(q_, d_) / d_, 4) if d_ else 0, round(cur_px, 8) if cur_px else None]
 
         for a, d in sorted(delta.items(), key=lambda x: x[1] > 0):
             if abs(d) < 1e-12:
@@ -416,7 +430,11 @@ def build():
             cart_ev[a].append(ev_)
             r_venda = c_venda = 0.0
             comprou_ = is_trader and trade["lado"] == "compra" and d > 0
-            custo_in = custo_recebido(a, d) if d > 0 and not comprou_ else None
+            custo_in = None
+            if d > 0 and not comprou_:
+                custo_in, orig_in = custo_recebido(a, d)
+                if ev_[2] == 0:
+                    ev_ += orig_in                    # recebido: de quem veio e de onde vem o custo
             if custo_in is not None:
                 ev_[3] = round(d * custo_in, 4)       # recebido: vale o custo herdado
             if a not in dist_hubs:
@@ -436,7 +454,7 @@ def build():
                         usa = min(falta, lt[1])
                         uv = min(usa, resta_v)
                         if usa - max(uv, 0) > 1e-12:          # parte transferida: leva o custo do lote junto
-                            saidas_tx[a].append([usa - max(uv, 0), lt[2]])
+                            saidas_tx[a].append([usa - max(uv, 0), lt[2], lt[0], lt[3]])
                             env_q += usa - max(uv, 0); env_c += (usa - max(uv, 0)) * (lt[2] or 0)
                         if uv > 0 and pv_:
                             if lt[2] is not None:      # resultado da venda, lote a lote (preço de venda - custo do lote)
