@@ -87,6 +87,55 @@ def _topic_addr(t):
     return "0x" + t[-40:] if t else None
 
 
+def _staking():
+    s = getattr(C, "STAKING", None)
+    return [s] if s else []
+
+
+def _save_logs(con, res):
+    rows = []
+    for l in res:
+        if l.get("removed"):
+            continue
+        t = l["topics"] + [None] * 4
+        rows.append((int(l["blockNumber"], 16), int(l.get("blockTimestamp", "0x0"), 16),
+                     l["transactionHash"], int(l["logIndex"], 16), l["address"].lower(),
+                     t[0], _topic_addr(t[1]), _topic_addr(t[2]), _topic_addr(t[3]), l["data"]))
+    missing = sorted({r[0] for r in rows if not r[1]})
+    if missing:
+        tsmap = {}
+        for j in range(0, len(missing), 50):
+            part = missing[j:j + 50]
+            out = _post(C.RPC_ARCHIVE, [{"jsonrpc": "2.0", "id": x, "method": "eth_getBlockByNumber",
+                                         "params": [hex(x), False]} for x in part])
+            for o in out:
+                tsmap[int(o["result"]["number"], 16)] = int(o["result"]["timestamp"], 16)
+        rows = [(r[0], r[1] or tsmap[r[0]]) + r[2:] for r in rows]
+    con.executemany("INSERT OR IGNORE INTO logs VALUES(?,?,?,?,?,?,?,?,?,?)", rows)
+    return len(rows)
+
+
+def backfill_staking(con):
+    """Uma vez só: baixa os eventos antigos do contrato de staking (até o último bloco já salvo).
+    Daí em diante eles vêm junto com os do token em fetch_logs. Marca meta staking_logs=1 ao terminar."""
+    s = _staking()
+    if not s or meta_get(con, "staking_logs") == "1":
+        return
+    last = int(meta_get(con, "last_block", 0) or 0)
+    a = int(meta_get(con, "staking_backfill_next", getattr(C, "STAKING_FROM_BLOCK", C.CREATION_BLOCK)))
+    n = 0
+    while a <= last:
+        b = min(a + C.MAX_RANGE - 1, last)
+        n += _save_logs(con, rpc("eth_getLogs", [{"address": s, "fromBlock": hex(a), "toBlock": hex(b)}], urls=[C.RPC_ARCHIVE]))
+        meta_set(con, "staking_backfill_next", b + 1)
+        con.commit()
+        time.sleep(0.2)
+        a = b + 1
+    meta_set(con, "staking_logs", "1")
+    con.commit()
+    log(f"staking: {n} eventos antigos do contrato de staking baixados")
+
+
 def fetch_logs(con, progress=None):
     """Baixa os eventos novos desde o último bloco salvo."""
     head = int(rpc("eth_blockNumber", []), 16) - 3          # margem contra reorganização
@@ -98,35 +147,15 @@ def fetch_logs(con, progress=None):
     i = 0
     while a <= head:
         b = min(a + C.MAX_RANGE - 1, head)
-        flt = {"address": [C.TOKEN, C.PAIR], "fromBlock": hex(a), "toBlock": hex(b)}
+        flt = {"address": [C.TOKEN, C.PAIR] + _staking(), "fromBlock": hex(a), "toBlock": hex(b)}
         # consultas antigas precisam do servidor de arquivo; as recentes aceitam qualquer um
         old = a < head - 300_000
         res = rpc("eth_getLogs", [flt], urls=[C.RPC_ARCHIVE] if old else None)
         if old:
             time.sleep(0.2)   # não sobrecarrega o servidor gratuito
-        rows = []
-        for l in res:
-            if l.get("removed"):
-                continue
-            t = l["topics"] + [None] * 4
-            rows.append((int(l["blockNumber"], 16), int(l.get("blockTimestamp", "0x0"), 16),
-                         l["transactionHash"], int(l["logIndex"], 16), l["address"].lower(),
-                         t[0], _topic_addr(t[1]), _topic_addr(t[2]), _topic_addr(t[3]), l["data"]))
-        # blocos sem horário (servidor antigo): busca o horário do bloco
-        missing = sorted({r[0] for r in rows if not r[1]})
-        if missing:
-            tsmap = {}
-            for j in range(0, len(missing), 50):
-                part = missing[j:j + 50]
-                out = _post(C.RPC_ARCHIVE, [{"jsonrpc": "2.0", "id": x, "method": "eth_getBlockByNumber",
-                                             "params": [hex(x), False]} for x in part])
-                for o in out:
-                    tsmap[int(o["result"]["number"], 16)] = int(o["result"]["timestamp"], 16)
-            rows = [(r[0], r[1] or tsmap[r[0]]) + r[2:] for r in rows]
-        con.executemany("INSERT OR IGNORE INTO logs VALUES(?,?,?,?,?,?,?,?,?,?)", rows)
+        total += _save_logs(con, res)
         meta_set(con, "last_block", b)
         con.commit()
-        total += len(rows)
         i += 1
         if progress and (i % 10 == 0 or b == head):
             progress(i, n_chunks, total)
@@ -291,6 +320,7 @@ def read_contract_state(con):
 def update(progress=None):
     con = db()
     try:
+        backfill_staking(con)
         n = fetch_logs(con, progress)
         try:
             fetch_bnb_prices(con)

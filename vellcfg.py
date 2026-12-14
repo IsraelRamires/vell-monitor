@@ -30,6 +30,10 @@ HERDAR_CUSTO = False
 RPC_ARCHIVE = os.environ.get("VELL_RPC_ARCHIVE") or "https://bsc-mainnet.nodereal.io/v1/64a9df0874fb4a93b9d0a3849de012d3"
 RPC_RECENT = ["https://bsc-rpc.publicnode.com"]
 MAX_RANGE = 49_000                  # máximo de blocos por consulta de eventos
+# Contrato de staking do VELL: os eventos dele também são baixados, para separar um depósito de verdade
+# (evento Staked) de VELL enviado direto ao contrato sem abrir posição.
+STAKING = "0x1640299b425362e00fbc82e35b25edf9981b142c"
+STAKING_FROM_BLOCK = 126_000_000    # antes do primeiro depósito (07/10/2026)
 
 # --- Programa ----------------------------------------------------------------
 UPDATE_SECONDS = 120                # intervalo entre atualizações (2 minutos)

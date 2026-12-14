@@ -28,7 +28,8 @@ KNOWN = {
 }
 # Contrato de staking do VELL: os VELL depositados continuam sendo de quem depositou (saldo, custo e lucro/prejuízo
 # ficam na carteira de origem); o que sai dele (evento Claimed) é recompensa, com custo zero.
-STAKE = "0x1640299b425362e00fbc82e35b25edf9981b142c"
+STAKE = getattr(C, "STAKING", None) or "0x1640299b425362e00fbc82e35b25edf9981b142c"
+T_STAKED = "0x0d6c1c96ea09ae59025b5d2a2876cb6f538e63d13e7b99f1e334d93942d4a6e6"   # Staked(user, id, ...)
 KNOWN[STAKE] = "Staking VELL (dos holders)"
 BURN_ADDRS = {ZERO, DEAD}
 TZ = C.TZ_OFFSET_HOURS * 3600                       # fuso para mostrar datas e horas (Brasília)
@@ -125,6 +126,10 @@ def build():
         if e is None:
             e = txs[tx] = {"ts": ts, "block": block, "tr": [], "sw": [], "mint": [], "burn": [], "lp": []}
             order.append(tx)
+        if addr == STAKE:      # eventos do próprio contrato de staking: só interessa quem abriu posição
+            if t0 == T_STAKED:
+                e.setdefault("stk", set()).add(t1)
+            continue
         if addr == C.TOKEN:
             if t0 == T_TRANSFER:
                 vw = int(data, 16) if len(data) > 2 else 0
@@ -156,6 +161,7 @@ def build():
                 lp_bal[t2] += v
 
     special = {C.PAIR, C.TOKEN, ZERO, DEAD}
+    stake_logs = meta.get("staking_logs") == "1"      # eventos do contrato de staking já baixados
 
     # ------------------------------------------------------------ repassa a história, transação por transação
     bal = defaultdict(float)
@@ -340,7 +346,10 @@ def build():
         # Taxas repartidas em 4 partes iguais (uma delas vai para a queima) não são depósito.
         dep_tx, rew_tx = defaultdict(float), defaultdict(float)
         for f_, t_, v_, _ in e["tr"]:
-            if t_ == STAKE and f_ != STAKE and v_ > 0 and not any(t2 in BURN_ADDRS and abs(v2 - v_) < 1e-9 for _, t2, v2, _ in e["tr"]):
+            # com os eventos do contrato baixados, só é depósito se a transação abriu uma posição (evento Staked);
+            # VELL enviado direto ao contrato, sem posição, é um envio comum (sai da carteira).
+            if t_ == STAKE and f_ != STAKE and v_ > 0 and (f_ in e.get("stk", ()) if stake_logs else
+                    not any(t2 in BURN_ADDRS and abs(v2 - v_) < 1e-9 for _, t2, v2, _ in e["tr"])):
                 dep_tx[f_] += v_
             elif f_ == STAKE and t_ != STAKE and v_ > 0:
                 rew_tx[t_] += v_
