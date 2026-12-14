@@ -115,7 +115,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sleep 540
-          fila=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow atualizar-painel.yml --json databaseId,status                  --jq "[.[] | select(.databaseId != ${GITHUB_RUN_ID} and (.status == \"queued\" or .status == \"pending\" or .status == \"waiting\" or .status == \"in_progress\" or .status == \"requested\"))] | length" || echo 0)
+          # ignora execuções paradas na fila há mais de 30 min: o GitHub às vezes deixa uma presa para sempre
+          # (em 07/12/2026 uma ficou "queued" por dias e travou a corrente)
+          fila=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow atualizar-painel.yml --json databaseId,status,createdAt \
+                 --jq "[.[] | select(.databaseId != ${GITHUB_RUN_ID} and (.status == \"queued\" or .status == \"pending\" or .status == \"waiting\" or .status == \"in_progress\" or .status == \"requested\") and ((.createdAt | fromdateiso8601) > (now - 1800)))] | length" || echo 0)
           if [ "${fila:-0}" = "0" ]; then
             # o GitHub às vezes responde erro 500; tenta de novo antes de desistir (senão a corrente para)
             for t in 1 2 3 4 5 6; do
