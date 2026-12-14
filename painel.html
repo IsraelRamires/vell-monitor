@@ -1107,7 +1107,7 @@ function mostrarCarteira(a){
   h+=`<div class="card cc-status ${stCls}"><div class="l mut">Status atual dos VELL em carteira</div><div class="st">${stTxt}</div>`+
      (aberto!=null?`<div>${res(aberto)} (${pc(abertoPct,1)}) · preço médio de ${D.preco_ref_transf?"custo":"compra"} ${usd(empate,6)} · preço agora ${usd(px,6)}</div>`:`<div class="mut">${w.saldo>DUSTJ?"Os VELL desta carteira chegaram sem preço de compra conhecido (distribuição inicial).":"A carteira não tem VELL hoje; veja abaixo o resultado das vendas."}</div>`)+`</div>`;
   h+=`<div class="grid" id="cc-kpis">${[
-    ["Saldo atual",big(w.saldo)+" VELL",`vale ${usd(valor,valor<100?2:0)} hoje${w.em_staking>DUSTJ?`<br>inclui ${big(w.em_staking)} VELL no staking`:""}`],
+    ["Saldo atual",big(w.saldo)+" VELL",`vale ${usd(valor,valor<100?2:0)} hoje${w.em_staking>DUSTJ?`<br>${big(Math.max(w.saldo-w.em_staking,0))} na carteira + ${big(w.em_staking)} no staking<br><span style="font-size:11px">a BscScan mostra só os ${big(Math.max(w.saldo-w.em_staking,0))} da carteira: os do staking ficam guardados no contrato de staking, em nome dela</span>`:""}`],
     [D.preco_ref_transf?"Preço médio de custo":"Preço médio de compra",empate?usd(empate,6):"—",empate?`dos ${big(w.qtd_com_custo)} VELL que ainda tem · é o preço para empatar`:"sem VELL com custo conhecido"],
     ["Resultado em aberto",res(aberto),aberto==null?"sem VELL com custo conhecido":`${pc(abertoPct,1)} · custo ${usd(w.custo_saldo,w.custo_saldo<100?2:0)} · vale ${usd(valorCusto,valorCusto<100?2:0)}`],
     ["Resultado das vendas",w.custo_vendido>0?res(real):"—",realPct!=null?`${pc(realPct,1)} sobre o custo do que vendeu`:w.n_vendas?"só vendeu VELL sem custo":"não vendeu"],
