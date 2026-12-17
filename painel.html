@@ -1118,7 +1118,8 @@ function mostrarCarteira(a){
   const PER=[["24h","24 horas",86400],["7d","7 dias",7*86400],["30d","30 dias",30*86400],["365d","365 dias",365*86400],["tudo","Desde o lançamento",0]];
   const pz=PER.find(x=>x[0]===ccPer)||PER[4],ini=pz[2]?D.gerado_em-pz[2]:0,ev=(CEV[a.slice(2,4)]||{})[a]||[];
   const E=ev.filter(e=>e[0]>=ini),soma=(f,k)=>E.filter(f).reduce((s,e)=>s+(k==="t"?Math.abs(e[1]):e[3]),0);
-  let saldoIni=w.saldo-E.reduce((s,e)=>s+(e[2]===3?0:e[1]),0);   // depósito no staking não muda o saldo do donoif(Math.abs(saldoIni)<1e-3||!pz[2])saldoIni=pz[2]?Math.max(saldoIni,0):0;
+  let saldoIni=w.saldo-E.reduce((s,e)=>s+(e[2]===3?0:e[1]),0);   // depósito no staking não muda o saldo do dono
+  if(Math.abs(saldoIni)<1e-3||!pz[2])saldoIni=pz[2]?Math.max(saldoIni,0):0;
   const hIni=pz[2]?D.horas.filter(x=>x[0]<=ini).pop():null,pxIni=hIni?hIni[1]:0,valorIni=saldoIni*pxIni;
   const cT=soma(e=>e[2]===1,"t"),cU=soma(e=>e[2]===1,"u"),cN=E.filter(e=>e[2]===1).length;
   const vT=soma(e=>e[2]===2,"t"),vU=soma(e=>e[2]===2,"u"),vN=E.filter(e=>e[2]===2).length;
@@ -1151,7 +1152,7 @@ function mostrarCarteira(a){
   ].map(k=>`<div class="kpi"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join("")}</div>`;
   // ---- todas as operações da carteira no período (compras, vendas e transferências)
   h+=`<h2 style="font-size:15px">Preço realizado da carteira</h2><p class="exp">O mesmo indicador do fim da aba Leitura do mercado, só com os VELL desta carteira: o custo médio do saldo, dia a dia, com e sem os VELL parados desde antes do lançamento. Compra conta pelo preço pago; transferência, pelo preço da hora em que chegou (US$ 0,01 até o lançamento). Mostra todo o histórico da carteira, independente do período escolhido acima.</p><div id="cc-rp"></div>`;
-  h+=`<h2 style="font-size:15px">Todas as operações ${nomeP}</h2><div class="seg" id="cc-tipo"></div><div class="card scroll" id="tb-cc"></div>`;
+  h+=`<h2 style="font-size:15px">Todas as operações ${nomeP}</h2><div class="seg" id="cc-tipo"></div><div class="card scroll" id="tb-cc"></div><div id="cc-calc"></div>`;
   out.innerHTML=h;
   cartRp(a,ev);
   seg($("cc-tipo"),[["todas","Todas"],["compras","Só compras"],["vendas","Só vendas"],["transf","Só transferências"],["staking","Só staking"]],ccTipo,v=>{ccTipo=v;mostrarCarteira(a)},"Mostrar");
@@ -1174,6 +1175,25 @@ const resOp=e=>{if(e[2]===2)return (e.length>6?`${res(e[5])} <span class="mut">(
   table("tb-cc",[{t:"Quando",f:e=>dtm(e[0]),s:e=>e[0]},{t:"Tipo",f:e=>tipoOp(e)+origem(e)},{t:"VELL",n:1,f:e=>(e[1]>0?"+":"−")+big(Math.abs(e[1])),s:e=>e[1]},
     {t:"Valor",n:1,f:e=>usd(e[3],e[3]<100?2:0),s:e=>e[3]},{t:"Preço",n:1,f:e=>e[1]?usd(e[3]/Math.abs(e[1]),6)+(e[2]===0&&e[1]>0&&e.length>=11?'<div class="mut" style="font-size:11px">custo</div>':""):"—",s:e=>e[1]?e[3]/Math.abs(e[1]):0},
     {t:"Resultado",n:1,f:resOp,s:e=>e[2]===2&&e.length>6?e[5]:resHoje(e)!=null?resHoje(e):-1e18},{t:"Transação",f:e=>e[4]?txl(e[4]):"—"}],ops);
+  calcSel(ops,px,nomeP,res);
+}
+// calculadora da seleção: soma as operações que a tabela está mostrando (filtro + período), por tipo,
+// com o valor na hora de cada operação e quanto os mesmos VELL valem pelo preço atual
+function calcSel(ops,px,nomeP,res){
+  const box=$("cc-calc");if(!box)return;
+  const TIP=[["compra","Compras",e=>e[2]===1,"up"],["venda","Vendas",e=>e[2]===2,"dn"],["rec","Recebidos por transferência",e=>e[2]===0&&e[1]>0,"mut"],["env","Enviados por transferência",e=>e[2]===0&&e[1]<0,"mut"],
+    ["dep","Depositados no staking",e=>e[2]===3,""],["rew","Recompensas do staking",e=>e[2]===4,""]];
+  const COR={dep:"#7cc8cf",rew:"#f7b500"};
+  const rows=TIP.map(([k,nome,f,cls])=>{const L=ops.filter(f),q=L.reduce((s,e)=>s+Math.abs(e[1]),0),v=L.reduce((s,e)=>s+(e[3]||0),0);
+    return {k,nome,cls,n:L.length,q,v,pm:q?v/q:null,hoje:q*px,dif:q*px-v}}).filter(r=>r.n);
+  const nomeFiltro={todas:"todas as operações",compras:"só compras",vendas:"só vendas",transf:"só transferências",staking:"só staking"}[ccTipo]||"";
+  if(!rows.length){box.innerHTML="";return}
+  const u=x=>usd(x,Math.abs(x)<100?2:0);
+  box.innerHTML=`<h2 style="font-size:15px">Calculadora da seleção</h2><p class="exp">Soma das ${nf(ops.length)} operações mostradas acima (${nomeFiltro}, ${nomeP}). "Valor na hora" é quanto valiam quando aconteceram (compra: o que pagou; venda: o que recebeu; transferência e depósito: o custo; recompensa: o preço na hora do resgate). "Valor hoje" usa o preço atual, ${usd(px,6)}.</p><div class="card scroll" id="tb-calc"></div>
+  <p class="exp" style="margin-top:6px">Nas compras, recebimentos, depósitos e recompensas, a diferença positiva é ganho. Nas vendas e envios, a diferença positiva quer dizer que esses VELL valem mais hoje do que quando saíram.</p>`;
+  table("tb-calc",[{t:"Tipo",f:r=>r.cls?`<span class="${r.cls}">${r.nome}</span>`:`<span style="color:${COR[r.k]}">${r.nome}</span>`},{t:"Operações",n:1,f:r=>nf(r.n),s:r=>r.n},{t:"VELL",n:1,f:r=>big(r.q),s:r=>r.q},
+    {t:"Valor na hora",n:1,f:r=>u(r.v),s:r=>r.v},{t:"Preço médio na hora",n:1,f:r=>r.pm==null?"—":usd(r.pm,6),s:r=>r.pm||0},
+    {t:"Valor hoje",n:1,f:r=>u(r.hoje),s:r=>r.hoje},{t:"Diferença",n:1,f:r=>`${res(r.dif)}${r.v>0?` <span class="mut">(${pc((r.hoje/r.v-1)*100,1)})</span>`:""}`,s:r=>r.dif}],rows);
 }
 let ccTipo="todas";
 const DUSTJ=1e-6;
